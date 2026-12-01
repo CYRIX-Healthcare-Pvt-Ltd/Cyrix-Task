@@ -4,11 +4,12 @@ import { ListChecks, UserPlus, UserRound, type LucideIcon } from 'lucide-react'
 export type Source = 'assigned' | 'self' | 'any'
 
 /* Each its own colour (the user, 1 Dec: "can we give this tabs logical colors?"): Assigned is teal, as the
-   "Assigned" chip on a task; Self-added violet; All the plain dark of the other pickers. */
+   "Assigned" chip on a task; Self-added violet; All blue. */
 const TABS: Array<{ key: Source; word: string; icon: LucideIcon; on: string; icon_off: string }> = [
   { key: 'assigned', word: 'Assigned', icon: UserPlus, on: 'bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-300', icon_off: 'text-teal-600' },
   { key: 'self', word: 'Self-added', icon: UserRound, on: 'bg-violet-100 text-violet-900 ring-1 ring-inset ring-violet-300', icon_off: 'text-violet-600' },
-  { key: 'any', word: 'All', icon: ListChecks, on: 'bg-ink-900 text-onInk', icon_off: 'text-ink-500' },
+  // Blue for both together (the user, 1 Dec: "can we give all also any color?").
+  { key: 'any', word: 'All', icon: ListChecks, on: 'bg-blue-100 text-blue-900 ring-1 ring-inset ring-blue-300', icon_off: 'text-blue-600' },
 ]
 
 export default function SourceTabs({ value, onChange, className }: { value: Source; onChange: (v: Source) => void; className?: string }) {
