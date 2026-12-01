@@ -139,7 +139,7 @@ export default function TaskRow({
         {t.status === 'open' && t.progress > 0 && (
           <div className="mt-2 flex items-center gap-2" title={`${progressWord(t.progress)} · ${t.progress}%`}>
             <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink-100">
-              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress, look === 'overdue') }} />
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress) }} />
             </div>
             <span className="shrink-0 text-[11px] font-semibold tabular-nums text-ink-600">{progressWord(t.progress)} · {t.progress}%</span>
           </div>

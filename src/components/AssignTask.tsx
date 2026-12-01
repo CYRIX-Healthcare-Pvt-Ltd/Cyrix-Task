@@ -99,8 +99,8 @@ export default function AssignTask({ people, preselect, onClose }: {
         <p className="text-sm font-medium text-ink-800">{given.said}</p>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <a href={waLink(given.text)} target="_blank" rel="noopener noreferrer" onClick={() => toast('Opening WhatsApp')}
-            className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white">
-            <WaIcon className="h-5 w-5" />Tell on WhatsApp
+            className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#128C7E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0B6B60]">
+            <WaIcon className="wa-ring h-5 w-5" />Tell on WhatsApp
           </a>
           <button type="button" className="btn-secondary px-5" onClick={onClose}>OK</button>
         </div>

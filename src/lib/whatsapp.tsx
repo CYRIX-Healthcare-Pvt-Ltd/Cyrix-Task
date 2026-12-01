@@ -1,13 +1,27 @@
 /* Tell on WhatsApp (the user, 1 Dec): free, WhatsApp's own chat link. It opens WhatsApp with the message typed and the
    sender picks the chat and presses send — no number needed, nothing paid, nothing sent by us. */
 import { critOf } from '@/components/Criticality'
-import { dayInSentence, timeWords, type Criticality } from '@/lib/tasks'
+import { PROGRESS, dayInSentence, timeWords, today, type Criticality } from '@/lib/tasks'
 
 export const waLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`
 
-export function taskMessage(kind: 'new' | 'reminder', t: { title: string; due_on: string; due_at?: string | null; criticality: Criticality }) {
-  const due = `Due ${dayInSentence(t.due_on)}${t.due_at ? `, by ${timeWords(t.due_at)}` : ''}`
-  return `${kind === 'new' ? 'New task' : 'Reminder'}: *${t.title.trim()}*\n${due} · ${critOf(t.criticality).word}\nOpen My Task: https://app.cyrix.in/tasks/`
+/* One shape whatever the task's state; only Status changes (the user, 1 Dec: "show same msg in all senairos"). */
+export function taskMessage(kind: 'new' | 'reminder', t: { title: string; due_on: string; due_at?: string | null; criticality: Criticality; progress?: number }) {
+  const now = today()
+  const late = Math.round((Date.parse(now) - Date.parse(t.due_on)) / 86400000)
+  const done = t.progress ?? 0
+  const step = PROGRESS.filter(([p]) => p <= done).at(-1) ?? PROGRESS[0]
+  const status = kind === 'new' ? 'New task'
+    : late > 0 ? `Overdue · ${late} ${late === 1 ? 'day' : 'days'}`
+    : late === 0 ? 'Due today'
+    : done > 0 ? `${step[1]} · ${done}%` : step[1]
+  return [
+    `*${t.title.trim()}*`,
+    `Status: ${status}`,
+    `Due: ${dayInSentence(t.due_on, now)}${t.due_at ? `, by ${timeWords(t.due_at)}` : ''}`,
+    `Criticality: ${critOf(t.criticality).word}`,
+    'https://app.cyrix.in/tasks/',
+  ].join('\n')
 }
 
 /** WhatsApp's mark, in its own green. */

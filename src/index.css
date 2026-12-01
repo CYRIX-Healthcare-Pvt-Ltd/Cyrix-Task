@@ -1606,6 +1606,8 @@
 /* Remind: the bell rings on hover (the user, 18 Nov: "why no hover to shaking bell?"). */
 @media (prefers-reduced-motion: no-preference) {
   button:hover .bell-ring, button:focus-visible .bell-ring { animation: bell-ring 700ms ease-in-out; transform-origin: 50% 10%; }
+  /* The WhatsApp mark rings the same way (the user, 1 Dec). */
+  a:hover .wa-ring, a:focus-visible .wa-ring { animation: bell-ring 700ms ease-in-out; transform-origin: 50% 50%; }
 }
 @keyframes bell-ring {
   0%, 100% { transform: rotate(0); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); }

@@ -171,18 +171,7 @@ export default function TaskDialog({
             )}
           </div>
 
-          {manage && (
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-ink-600">{assigned ? 'Assigned to' : 'Entered by'} <span className="font-semibold text-ink-900">{t.employee_name}</span> · {t.employee_ecode}</p>
-              {/* A nudge on WhatsApp while it is open (the user, 1 Dec). */}
-              {t.status === 'open' && (
-                <a href={waLink(taskMessage('reminder', t))} target="_blank" rel="noopener noreferrer" aria-label={`Remind ${t.employee_name} on WhatsApp`}
-                  className="btn-press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
-                  <WaIcon className="h-5 w-5" />
-                </a>
-              )}
-            </div>
-          )}
+          {manage && <p className="text-sm text-ink-600">{assigned ? 'Assigned to' : 'Entered by'} <span className="font-semibold text-ink-900">{t.employee_name}</span> · {t.employee_ecode}</p>}
 
           {/* Given by the manager: who, and their remarks (mt_0007). */}
           {assigned && (
@@ -214,7 +203,23 @@ export default function TaskDialog({
 
           {/* Progress: the person's; seen by the manager (the user, 24 Oct). */}
           {t.status === 'open' && (manage
-            ? <ProgressShown value={t.progress} />
+            // The bar and the two nudges on one line; on a phone the buttons are icons only (the user, 1 Dec).
+            ? (
+              <div className="flex items-end gap-3 sm:gap-4">
+                <div className="min-w-0 flex-1"><ProgressShown value={t.progress} /></div>
+                {!isScheduled(t) && (
+                  <div className="flex shrink-0 gap-2">
+                    <button type="button" className="btn-secondary max-sm:!px-3" onClick={() => go('remind')} aria-label="Send reminder">
+                      <BellRing className="bell-ring h-4 w-4 text-violet-500" /><span className="max-sm:hidden">Send reminder</span>
+                    </button>
+                    <a href={waLink(taskMessage('reminder', t))} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"
+                      className="btn-press inline-flex items-center gap-2 rounded-xl bg-[#128C7E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B6B60] max-sm:px-3">
+                      <WaIcon className="wa-ring h-4 w-4" /><span className="max-sm:hidden">WhatsApp</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            )
             : <StatusPicker task={t} onCompleted={() => go('complete')} />)}
 
 
@@ -225,11 +230,6 @@ export default function TaskDialog({
               <p className="text-sm text-ink-600">
                 {assigner ? `${assigner} approves it, or sends it back to you with a reason.` : manager ? `${manager} approves it, or sends it back to you with a reason.` : 'It waits for your reporting manager’s approval.'}
               </p>
-            )}
-            {manage && t.status === 'open' && !isScheduled(t) && (
-              <button type="button" className="btn-secondary" onClick={() => go('remind')}>
-                <BellRing className="bell-ring h-4 w-4 text-violet-500" /> Send reminder
-              </button>
             )}
             {manage && t.status === 'done' && (
               <>
@@ -498,7 +498,7 @@ function StatusPicker({ task: t, onCompleted }: { task: Task; onCompleted: () =>
           <CheckCircle2 className="h-4 w-4" /> <span className="max-[380px]:hidden">Mark </span>complete
         </button>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress, lookOf(t) === 'overdue'), boxShadow: `0 0 4px color-mix(in srgb, ${progressColor(t.progress, lookOf(t) === 'overdue')} 40%, transparent)` }} /></div>
+      <div className="h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress), boxShadow: `0 0 4px color-mix(in srgb, ${progressColor(t.progress)} 40%, transparent)` }} /></div>
       {error && <Alert kind="error">{error}</Alert>}
     </div>
   )
