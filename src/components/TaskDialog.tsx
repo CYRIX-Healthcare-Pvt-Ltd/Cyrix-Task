@@ -10,6 +10,7 @@ import { CritPicker, CritPill, critOf } from '@/components/Criticality'
 import IconChip from '@/components/IconChip'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
 import { DueField, TaskFields, dueProblem, fieldsProblem, type Fields } from '@/components/TaskForm'
 import type { Opening } from '@/components/TaskRow'
 import { useAuth } from '@/contexts/AuthContext'
@@ -170,7 +171,18 @@ export default function TaskDialog({
             )}
           </div>
 
-          {manage && <p className="text-sm text-ink-600">{assigned ? 'Assigned to' : 'Entered by'} <span className="font-semibold text-ink-900">{t.employee_name}</span> · {t.employee_ecode}</p>}
+          {manage && (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-ink-600">{assigned ? 'Assigned to' : 'Entered by'} <span className="font-semibold text-ink-900">{t.employee_name}</span> · {t.employee_ecode}</p>
+              {/* A nudge on WhatsApp while it is open (the user, 1 Dec). */}
+              {t.status === 'open' && (
+                <a href={waLink(taskMessage('reminder', t))} target="_blank" rel="noopener noreferrer" aria-label={`Remind ${t.employee_name} on WhatsApp`}
+                  className="btn-press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
+                  <WaIcon className="h-5 w-5" />
+                </a>
+              )}
+            </div>
+          )}
 
           {/* Given by the manager: who, and their remarks (mt_0007). */}
           {assigned && (

@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar'
 import { CritPicker } from '@/components/Criticality'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
 import { TaskFields, fieldsProblem, pointAt, type Fields } from '@/components/TaskForm'
 import { clockNow, dayInSentence, firstName, timeWords, today, useTaskAction, type Criticality, type Person } from '@/lib/tasks'
 
@@ -43,6 +44,8 @@ export default function AssignTask({ people, preselect, onClose }: {
   const [crit, setCrit] = useState<Criticality | null>(null)
   const [remarks, setRemarks] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Given: what was said, then Tell on WhatsApp or OK (the user, 1 Dec).
+  const [given, setGiven] = useState<{ said: string; text: string } | null>(null)
   const [tried, setTried] = useState(false)
   const act = useTaskAction()
 
@@ -81,11 +84,28 @@ export default function AssignTask({ people, preselect, onClose }: {
         p_people: [...chosen], p_title: f.title, p_details: f.details, p_due_on: f.due, p_criticality: crit, p_remarks: remarks, p_release_on: sched, p_due_at: time || null,
       } }) as number
       const who = n === 1 && one ? firstName(one.full_name) : `${n} people`
-      toast(`Assigned to ${who}${sched > now ? `, from ${dayInSentence(sched, now)} 9 AM` : ''}, due ${dayInSentence(f.due, now)}${time ? ` by ${timeWords(time)}` : ''}`)
-      onClose()
+      setGiven({
+        said: `Assigned to ${who}${sched > now ? `, from ${dayInSentence(sched, now)} 9 AM` : ''}, due ${dayInSentence(f.due, now)}${time ? ` by ${timeWords(time)}` : ''}`,
+        text: taskMessage('new', { title: f.title, due_on: f.due, due_at: time || null, criticality: crit }),
+      })
     } catch (err) {
       setError((err as Error).message)
     }
+  }
+
+  if (given) {
+    return (
+      <Dialog title="Task assigned" icon={<IconChip icon={UserPlus} tone="teal" />} onClose={onClose}>
+        <p className="text-sm font-medium text-ink-800">{given.said}</p>
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <a href={waLink(given.text)} target="_blank" rel="noopener noreferrer" onClick={() => toast('Opening WhatsApp')}
+            className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white">
+            <WaIcon className="h-5 w-5" />Tell on WhatsApp
+          </a>
+          <button type="button" className="btn-secondary px-5" onClick={onClose}>OK</button>
+        </div>
+      </Dialog>
+    )
   }
 
   return (
