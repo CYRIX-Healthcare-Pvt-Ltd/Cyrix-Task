@@ -8,6 +8,7 @@ import TaskRow, { type Opening } from '@/components/TaskRow'
 import TaskDialog from '@/components/TaskDialog'
 import TaskTable from '@/components/TaskTable'
 import IconChip from '@/components/IconChip'
+import SourceTabs, { type Source } from '@/components/SourceTabs'
 import { AddTask } from '@/components/TaskForm'
 import AssignTask from '@/components/AssignTask'
 import { CRITICALITY, CritBars } from '@/components/Criticality'
@@ -27,8 +28,6 @@ type View = 'all' | 'pending' | 'approved' | 'waiting'
 /** The days the board counts, after the search (the user, 24 Oct: "if I select this month so total, pending and rest should be based on that"). */
 type Period = 'this' | 'all' | 'range'
 /** Given by the manager, or added by the person (the user, 24 Oct: "self assigned will be also there … how to filter it?"). */
-type Source = 'any' | 'assigned' | 'self'
-const SOURCES: Array<[Source, string]> = [['assigned', 'Assigned'], ['self', 'Self-added'], ['any', 'All']]
 /** How the list is ordered (the user, 18 Nov: "sort ie newest or oldest, newest completed"). */
 type Sort = 'smart' | 'newest' | 'oldest' | 'due_soon' | 'due_late' | 'done_new' | 'done_old'
 const SORT_WORD: Record<Sort, string> = {
@@ -239,14 +238,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
           )}
         </label>
         <PeriodPick className="lg:shrink-0" period={period} onPeriod={setPeriod} range={range} onRange={setRange} />
-        <div role="radiogroup" aria-label="Assigned or self-added" className="grid grid-cols-3 rounded-lg border border-ink-200 bg-surface p-0.5 lg:inline-grid lg:shrink-0">
-          {SOURCES.map(([k, word]) => (
-            <button key={k} type="button" role="radio" aria-checked={source === k} onClick={() => setSource(k)}
-              className={clsx('btn-press whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium', source === k ? 'bg-ink-900 text-onInk' : 'text-ink-600 hover:bg-ink-50')}>
-              {word}
-            </button>
-          ))}
-        </div>
+        <SourceTabs value={source} onChange={setSource} className="lg:inline-grid lg:shrink-0" />
         <DropPick label="How critical" value={crit} onChange={setCrit} className="max-sm:hidden lg:w-36 lg:shrink-0" options={critOptions} />
         <DropPick label="Sort" value={sortNow} onChange={setSort} align="right" className="max-sm:hidden lg:w-40 lg:shrink-0"
           icon={<ArrowDownUp className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />}

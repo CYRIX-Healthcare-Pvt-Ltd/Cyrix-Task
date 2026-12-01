@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { CheckCircle2, Hourglass, ListChecks, Search, Timer, Users, type LucideIcon } from 'lucide-react'
 import IconChip from '@/components/IconChip'
+import SourceTabs from '@/components/SourceTabs'
 import { CritPill } from '@/components/Criticality'
 import { ACCENT } from '@/components/TaskForm'
 import PeriodPick from '@/components/PeriodPick'
@@ -79,12 +80,7 @@ export default function Dashboard() {
             options={[['mine', 'Mine'], ['team', 'My team']]}
           />
           {team && (
-            <Segmented
-              label="Assigned or self-added"
-              value={source}
-              onChange={v => setSource(v as 'assigned' | 'self' | 'any')}
-              options={[['assigned', 'Assigned'], ['self', 'Self-added'], ['any', 'All']]}
-            />
+            <SourceTabs value={source} onChange={setSource} className="inline-grid" />
           )}
           {team && people && people.length > 0 && <PersonSelect people={people} person={person} onChange={setPerson} />}
         </div>
