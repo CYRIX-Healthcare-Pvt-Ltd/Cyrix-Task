@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowDownUp, BellRing, CalendarPlus, ListChecks, Search, UserPlus, X } from 'lucide-react'
@@ -173,6 +173,14 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
   const list = sortNow === 'smart' ? listed : [...listed].sort(SORT_BY[sortNow])
   const fresh = tasks.filter(t => t.unseen > 0).sort(byDue)
   const openTask = open ? tasks.find(t => t.id === open.id) ?? null : null
+  // A link with ?task= (WhatsApp's) opens that task once the list has it.
+  const linked = params.get('task')
+  const [linkDone, setLinkDone] = useState(false)
+  useEffect(() => {
+    if (!linked || linkDone || !data) return
+    if (tasks.some(t => t.id === linked)) setOpen({ id: linked, opening: 'view' })
+    setLinkDone(true)
+  }, [linked, linkDone, data, tasks])
 
   const onOpen = (t: Task, opening: Opening = 'view') => setOpen({ id: t.id, opening })
   const row = (t: Task, showDue: boolean) => (

@@ -6,7 +6,7 @@ import { PROGRESS, dayInSentence, timeWords, today, type Criticality } from '@/l
 export const waLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`
 
 /* One shape whatever the task's state; only Status changes (the user, 1 Dec: "show same msg in all senairos"). */
-export function taskMessage(kind: 'new' | 'reminder', t: { title: string; due_on: string; due_at?: string | null; criticality: Criticality; progress?: number }) {
+export function taskMessage(kind: 'new' | 'reminder', t: { id?: string; title: string; due_on: string; due_at?: string | null; criticality: Criticality; progress?: number }) {
   const now = today()
   const late = Math.round((Date.parse(now) - Date.parse(t.due_on)) / 86400000)
   const done = t.progress ?? 0
@@ -20,7 +20,8 @@ export function taskMessage(kind: 'new' | 'reminder', t: { title: string; due_on
     `Status: ${status}`,
     `Due: ${dayInSentence(t.due_on, now)}${t.due_at ? `, by ${timeWords(t.due_at)}` : ''}`,
     `Criticality: ${critOf(t.criticality).word}`,
-    'https://app.cyrix.in/tasks/',
+    // Straight to the task when it is known (the user, 2 Dec: "can we get the direct link to that task?").
+    t.id ? `https://app.cyrix.in/tasks/my-task?task=${t.id}` : 'https://app.cyrix.in/tasks/my-task',
   ].join('\n')
 }
 
