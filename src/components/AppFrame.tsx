@@ -1,8 +1,8 @@
-// cyrix-nav-kit v1 — keep identical across apps. Only Shell.tsx differs per app.
+// cyrix-nav-kit v2 — keep identical across apps. Only Shell.tsx differs per app.
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Check, Grid2x2, LogOut, PanelLeft } from 'lucide-react'
+import { Check, Grid2x2, LogOut, Menu, PanelLeft, X } from 'lucide-react'
 import CyraMark from '@/components/CyraMark'
 import ThemeToggle from '@/components/ThemeToggle'
 import Avatar from '@/components/Avatar'
@@ -55,11 +55,20 @@ const MODES: Array<{ id: NavMode; label: string }> = [
   { id: 'hover', label: 'Expand on hover' },
 ]
 
+/** Each app's own fold switch before the shared one: read once so nobody's choice is lost. */
+const LEGACY: Array<[key: string, foldedValue: string]> = [['workplace.sidebar', 'folded'], ['cyrix.projects.rail', 'collapsed']]
+
 function readMode(): NavMode {
   try {
     const v = localStorage.getItem(NAV_KEY)
-    return v === 'folded' || v === 'hover' ? v : 'open'
-  } catch { return 'open' }
+    if (v === 'open' || v === 'folded' || v === 'hover') return v
+    for (const [key, foldedValue] of LEGACY) {
+      const old = localStorage.getItem(key)
+      if (old !== null) return old === foldedValue ? 'folded' : 'open'
+    }
+  } catch { /* private window: fall through to the default */ }
+  // No choice made yet: icons only on a laptop (under 1280 px), where an open panel pushed wide tables into a sideways scroll (Workplace audit, 20 Nov).
+  return typeof window !== 'undefined' && window.innerWidth < 1280 ? 'folded' : 'open'
 }
 
 function useNavMode(): [NavMode, (m: NavMode) => void] {
@@ -78,7 +87,7 @@ function useNavMode(): [NavMode, (m: NavMode) => void] {
 }
 
 export default function AppFrame({
-  app, items, user, onSignOut, children,
+  app, items, user, onSignOut, children, phoneBar, wide = false,
 }: {
   /** The module's name, shown at the head of the panel. */
   app: string
@@ -86,14 +95,31 @@ export default function AppFrame({
   user?: { name?: string | null; code?: string | null; avatar?: string | null }
   onSignOut: () => void
   children: ReactNode
+  /**
+   * Which pages sit on the phone's bottom bar when there are more than five
+   * (paths, in order); the rest open from More. Default: the first four.
+   */
+  phoneBar?: string[]
+  /** Past 1536 px the page uses the whole width instead of an 80 rem column (wide tables). */
+  wide?: boolean
 }) {
   const [mode, setMode] = useNavMode()
   const [hovering, setHovering] = useState(false)
   const [menu, setMenu] = useState(false)
   const folded = !(mode === 'open' || (mode === 'hover' && (hovering || menu)))
 
+  // Phone: five or fewer pages all sit on the bar; more, and four sit there with More opening the rest as a sheet.
+  const crowded = items.length > 5
+  const picked = (phoneBar ?? []).map(to => items.find(i => i.to === to)).filter((i): i is NavItem => !!i)
+  const onBar = !crowded ? items : (picked.length ? picked : items.slice(0, 4))
+  const rest = items.filter(i => !onBar.includes(i))
+  const [more, setMore] = useState(false)
+  const { pathname } = useLocation()
+  useEffect(() => { setMore(false) }, [pathname])
+  const inRest = rest.some(i => pathname.startsWith(i.to))
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-ink-200 bg-surface print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:h-16 sm:px-6">
           <a href="/" className="btn-press flex shrink-0 items-center rounded-lg py-1 pr-1" aria-label="All Cyrix apps" title="All Cyrix apps">
@@ -170,14 +196,43 @@ export default function AppFrame({
         </aside>
         </div>
 
-        <main className="mx-auto min-w-0 max-w-7xl flex-1 px-4 py-6 pb-28 lg:pb-6">
+        <main className={clsx('mx-auto min-w-0 max-w-7xl flex-1 px-4 py-6 pb-28 lg:pb-6', wide && '2xl:max-w-none 2xl:px-8')}>
           {children}
         </main>
       </div>
 
+      {more && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="All pages">
+          <button className="absolute inset-0 bg-black/30" aria-label="Close" onClick={() => setMore(false)} />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-ink-200 bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-semibold text-ink-900">All pages</span>
+              <button className="btn-icon" aria-label="Close" onClick={() => setMore(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {rest.map(item => (
+                <NavLink key={item.to} to={item.to} end={item.end}
+                  className={({ isActive }) => clsx('relative flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-xs font-medium',
+                    isActive ? 'border-ink-900 bg-ink-50 text-ink-900' : 'border-ink-200 text-ink-700')}>
+                  <span className={clsx('relative flex h-8 w-8 items-center justify-center rounded-lg', TONE_SOFT[item.tone])}>
+                    <item.icon className="h-4.5 w-4.5" />
+                    <Count n={item.badge} corner />
+                  </span>
+                  <span className="w-full truncate text-center">{item.label}</span>
+                </NavLink>
+              ))}
+              <a href="/" className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-ink-200 px-2 py-3 text-xs font-medium text-ink-700">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink-100 text-ink-500"><Grid2x2 className="h-4.5 w-4.5" /></span>
+                <span className="w-full truncate text-center">All apps</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-surface pb-[env(safe-area-inset-bottom,0px)] lg:hidden print:hidden">
-        <div className="grid" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
-          {items.map(item => (
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${onBar.length + 1}, minmax(0, 1fr))` }}>
+          {onBar.map(item => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -189,19 +244,27 @@ export default function AppFrame({
             >
               <span className="relative">
                 <item.icon className={clsx('h-5 w-5', TONE_TEXT[item.tone])} />
-                {!!item.badge && item.badge > 0 && (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyrixRed-600 px-1 text-[10px] font-bold text-white">
-                    {item.badge > 99 ? '99+' : item.badge}
-                  </span>
-                )}
+                <Count n={item.badge} corner />
               </span>
               <span className="w-full truncate text-center">{item.short ?? item.label}</span>
             </NavLink>
           ))}
-          <a href="/" className="relative flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium text-ink-400 transition-colors">
-            <span className="relative"><Grid2x2 className="h-5 w-5" /></span>
-            <span className="w-full truncate text-center">All apps</span>
-          </a>
+          {crowded ? (
+            <button type="button" onClick={() => setMore(m => !m)} aria-expanded={more}
+              className={clsx('relative flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium transition-colors',
+                more || inRest ? 'text-[color:var(--page-strong)]' : 'text-ink-400')}>
+              <span className="relative">
+                <Menu className="h-5 w-5" />
+                {rest.some(i => (i.badge ?? 0) > 0) && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-cyrixRed-600" />}
+              </span>
+              <span className="w-full truncate text-center">More</span>
+            </button>
+          ) : (
+            <a href="/" className="relative flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium text-ink-400 transition-colors">
+              <span className="relative"><Grid2x2 className="h-5 w-5" /></span>
+              <span className="w-full truncate text-center">All apps</span>
+            </a>
+          )}
         </div>
       </nav>
     </div>
@@ -221,20 +284,12 @@ function PanelLink({ item, folded }: { item: NavItem; folded: boolean }) {
     >
       <span className={clsx('relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', TONE_SOFT[item.tone])}>
         <item.icon className="h-4 w-4" />
-        {folded && count > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyrixRed-600 px-1 text-[10px] font-bold text-white">
-            {count > 99 ? '99+' : count}
-          </span>
-        )}
+        {folded && <Count n={count} corner />}
       </span>
       {!folded && (
         <>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {count > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyrixRed-600 px-1.5 text-[11px] font-bold text-white">
-              {count > 99 ? '99+' : count}
-            </span>
-          )}
+          <Count n={count} />
         </>
       )}
     </NavLink>
@@ -264,4 +319,13 @@ function ModeMenu({ mode, onPick, onClose }: { mode: NavMode; onPick: (m: NavMod
       ))}
     </div>
   )
+}
+
+/** Red because a count here always means somebody is waiting on you. In a corner on an icon, or beside a name. */
+function Count({ n, corner = false }: { n?: number; corner?: boolean }) {
+  if (!n || n <= 0) return null
+  const text = n > 99 ? '99+' : String(n)
+  return corner
+    ? <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyrixRed-600 px-1 text-[10px] font-bold text-white">{text}</span>
+    : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyrixRed-600 px-1.5 text-[11px] font-bold text-white">{text}</span>
 }

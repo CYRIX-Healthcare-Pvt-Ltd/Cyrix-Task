@@ -1621,7 +1621,7 @@ input.field-missing, textarea.field-missing { border-color: rgb(239 68 68) !impo
 @media (prefers-reduced-motion: reduce) { .field-missing { animation: none; } }
 
 /*
- * cyrix-nav-kit v1 — the portal's header mark (CyraMark.tsx), sized and
+ * cyrix-nav-kit v2 — the portal's header mark (CyraMark.tsx), sized and
  * spaced as cyrix-platform/src/index.css draws it, so the corner reads the
  * same on app.cyrix.in and inside every module.
  */
