@@ -42,7 +42,7 @@ Supabase, not here.
 
 ## Database
 
-Migrations are in `supabase/migrations` (`mt_0001` … `mt_0023` as of 26 Nov 2026), applied by
+Migrations are in `supabase/migrations` (`mt_0001` … `mt_0025` as of 30 Nov 2026), applied by
 hand one at a time, in order. They create My Task's own tables and functions
 and read shared ones (`employees`, `employee_modules`). Changes this module
 needs in shared objects (device notifications, `task_mail_call`) are KPI
@@ -56,6 +56,8 @@ migrations (0220–0222).
 | mt_0016–mt_0017, mt_0019–mt_0022 | A due time; Notify my manager, which the manager can switch off |
 | mt_0018 | The history says what changed to what |
 | mt_0023 | Every change of stage needs a note |
+| mt_0024 | Delete a task you added yourself while it is still to do |
+| mt_0025 | Tasks made from an Outlook mail keep a link to that mail (Open mail, Link to task); Notify on the status line |
 
 ## Deploy
 
@@ -145,7 +147,9 @@ npm test         # Vitest (src/lib/*.test.ts)
 **The Outlook add-in** (`src/outlook/main.tsx`, `public/outlook/manifest.xml`,
 since 26 Nov 2026) shows a panel beside an open mail that fills My Task's form
 from the mail's subject. It signs in with the employee code once, inside the
-panel, and keeps no copy of the mail. `vercel.json` (here and in the portal)
+panel. Since 27 Nov (mt_0025) a task made this way keeps the mail's subject,
+sender and Outlook web link (the link only for the task's maker), but no copy
+of the mail itself. `vercel.json` (here and in the portal)
 lets only `/tasks/outlook*` be framed by Outlook.
 
 ## Related docs
