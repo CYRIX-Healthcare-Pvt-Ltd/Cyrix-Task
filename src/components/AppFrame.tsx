@@ -1,11 +1,13 @@
-// cyrix-nav-kit v2 — keep identical across apps. Only Shell.tsx differs per app.
+// cyrix-nav-kit v3 — keep identical across apps. Only Shell.tsx differs per app.
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Check, Grid2x2, LogOut, Menu, PanelLeft, X } from 'lucide-react'
+import { Check, Grid2x2, LogOut, Menu, PanelLeft, Search, X } from 'lucide-react'
 import CyraMark from '@/components/CyraMark'
 import ThemeToggle from '@/components/ThemeToggle'
-import Avatar from '@/components/Avatar'
+import ProfileCard, { type Who } from '@/components/kit/ProfileCard'
+import Switcher, { isMac, useSwitcherKey } from '@/components/kit/Switcher'
+import Notifier from '@/components/kit/notify'
 import { TONE_SOFT, TONE_TEXT, type Tone } from '@/lib/tones'
 
 /**
@@ -23,8 +25,14 @@ import { TONE_SOFT, TONE_TEXT, type Tone } from '@/lib/tones'
  *               choice made in My Task holds in Travel.
  *   Bottom tabs on a phone: the same pages, then All apps.
  *
- * A module supplies only its pages (NavItem[]) and its name. Nothing here
- * reads the database.
+ * A module supplies only its pages (NavItem[]) and its name.
+ *
+ * Kit v3 adds the frame's share of the seven standards (Adrian, 4 Dec):
+ * the profile card behind your face (ProfileCard), Ctrl+K / ⌘K to jump to
+ * any page or app (Switcher; asks my_modules() once, on first use), toasts
+ * and confirm boxes drawn here (kit/notify), and the tab title
+ * "Cyra · <app> · <page>" from whichever page is open. The rest of the kit
+ * (kit/states, kit/DataTable, kit/format) is for the pages themselves.
  */
 export type NavItem = {
   to: string
@@ -92,7 +100,7 @@ export default function AppFrame({
   /** The module's name, shown at the head of the panel. */
   app: string
   items: NavItem[]
-  user?: { name?: string | null; code?: string | null; avatar?: string | null }
+  user?: Who
   onSignOut: () => void
   children: ReactNode
   /**
@@ -118,6 +126,17 @@ export default function AppFrame({
   useEffect(() => { setMore(false) }, [pathname])
   const inRest = rest.some(i => pathname.startsWith(i.to))
 
+  const [switcher, setSwitcher] = useState(false)
+  useSwitcherKey(setSwitcher)
+  useEffect(() => { setSwitcher(false) }, [pathname])
+
+  // Tab title: "Cyra · My Task · Team Task". The longest matching path wins, so "/" never shadows a deeper page.
+  const here = [...items].sort((a, b) => b.to.length - a.to.length)
+    .find(i => (i.end || i.to === '/' ? pathname === i.to || pathname === `${i.to}/` : pathname.startsWith(i.to)))
+  useEffect(() => {
+    document.title = ['Cyra', app, here && here.to !== '/' && here.label !== app ? here.label : null].filter(Boolean).join(' · ')
+  }, [app, here])
+
   return (
     <div className="min-h-screen overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-ink-200 bg-surface print:hidden">
@@ -125,14 +144,17 @@ export default function AppFrame({
           <a href="/" className="btn-press flex shrink-0 items-center rounded-lg py-1 pr-1" aria-label="All Cyrix apps" title="All Cyrix apps">
             <CyraMark />
           </a>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <div className="flex items-center gap-3 rounded-lg py-1 pl-2 pr-1">
-              <span className="hidden text-right lg:block">
-                <span className="block text-sm font-medium leading-tight text-ink-900">{user?.name}</span>
-                <span className="block text-xs leading-tight text-ink-500">{user?.code}</span>
-              </span>
-              <Avatar name={user?.name ?? undefined} src={user?.avatar ?? undefined} size="header" />
-            </div>
+          <button type="button" onClick={() => setSwitcher(true)} aria-label="Go to a page or app" title={`Go to a page or app (${isMac ? '⌘' : 'Ctrl'} K)`}
+            className="ml-auto hidden h-9 w-64 items-center gap-2 whitespace-nowrap rounded-lg border border-ink-200 bg-ink-50 px-3 text-sm text-ink-400 hover:border-ink-300 md:flex">
+            <Search className="h-4 w-4 shrink-0" />
+            <span className="flex-1 truncate text-left">Go to…</span>
+            <kbd className="rounded border border-ink-200 bg-surface px-1.5 py-0.5 text-[10px] font-medium">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 md:ml-0">
+            <button type="button" onClick={() => setSwitcher(true)} className="btn-icon md:hidden" aria-label="Go to a page or app">
+              <Search className="h-4.5 w-4.5" />
+            </button>
+            <ProfileCard user={user} onSignOut={onSignOut} onSwitcher={() => setSwitcher(true)} />
             <ThemeToggle />
             <button onClick={onSignOut} className="btn-icon" aria-label="Sign out" title="Sign out">
               <LogOut className="h-4.5 w-4.5 text-cyrixRed-600" />
@@ -229,6 +251,9 @@ export default function AppFrame({
           </div>
         </div>
       )}
+
+      {switcher && <Switcher app={app} pages={items.map(i => ({ to: i.to, label: i.label, icon: i.icon }))} onClose={() => setSwitcher(false)} />}
+      <Notifier />
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-surface pb-[env(safe-area-inset-bottom,0px)] lg:hidden print:hidden">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${onBar.length + 1}, minmax(0, 1fr))` }}>
