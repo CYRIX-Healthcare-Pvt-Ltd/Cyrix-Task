@@ -1,8 +1,8 @@
 // cyrix-nav-kit v1 — keep identical across apps. Only Shell.tsx differs per app.
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import clsx from 'clsx'
-import { Grid2x2, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Check, Grid2x2, LogOut, PanelLeft } from 'lucide-react'
 import CyraMark from '@/components/CyraMark'
 import ThemeToggle from '@/components/ThemeToggle'
 import Avatar from '@/components/Avatar'
@@ -17,9 +17,10 @@ import { TONE_SOFT, TONE_TEXT, type Tone } from '@/lib/tones'
  *   Top bar     the portal's own: Cyra. by Cyrix at the left (back to the
  *               portal), then who is signed in, the theme switch, sign out.
  *   Left panel  on a computer: one row per page, icon on a soft patch of its
- *               tone, label, red count. Folds to a 64 px icon strip; the
- *               choice is kept under one key for every module, so folding it
- *               in My Task keeps it folded in Travel.
+ *               tone, label, red count. A menu at its foot picks Expanded,
+ *               Collapsed (64 px icons) or Expand on hover, as Supabase's
+ *               dashboard does; kept under one key for every module, so the
+ *               choice made in My Task holds in Travel.
  *   Bottom tabs on a phone: the same pages, then All apps.
  *
  * A module supplies only its pages (NavItem[]) and its name. Nothing here
@@ -38,25 +39,42 @@ export type NavItem = {
 }
 
 /** Shared by every module on app.cyrix.in (one origin, one localStorage). */
-const FOLD_KEY = 'cyrix.nav'
+const NAV_KEY = 'cyrix.nav'
 
-function readFolded(): boolean {
-  try { return localStorage.getItem(FOLD_KEY) === 'folded' } catch { return false }
+/**
+ * How the panel sits, as Supabase's dashboard offers it (Adrian, 4 Dec):
+ *   open    always expanded, labels showing
+ *   folded  always the 64 px icon strip
+ *   hover   the icon strip, opening over the page while the pointer is on it,
+ *           so the page never shifts sideways
+ */
+export type NavMode = 'open' | 'folded' | 'hover'
+const MODES: Array<{ id: NavMode; label: string }> = [
+  { id: 'open', label: 'Expanded' },
+  { id: 'folded', label: 'Collapsed' },
+  { id: 'hover', label: 'Expand on hover' },
+]
+
+function readMode(): NavMode {
+  try {
+    const v = localStorage.getItem(NAV_KEY)
+    return v === 'folded' || v === 'hover' ? v : 'open'
+  } catch { return 'open' }
 }
 
-function useFolded(): [boolean, () => void] {
-  const [folded, setFolded] = useState(readFolded)
-  // Another module open in another tab folds or opens it: follow, as the theme does.
+function useNavMode(): [NavMode, (m: NavMode) => void] {
+  const [mode, setLocal] = useState<NavMode>(readMode)
+  // Another module open in another tab changes it: follow, as the theme does.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === FOLD_KEY) setFolded(readFolded()) }
+    const onStorage = (e: StorageEvent) => { if (e.key === NAV_KEY) setLocal(readMode()) }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
-  const toggle = () => setFolded(f => {
-    try { localStorage.setItem(FOLD_KEY, f ? 'open' : 'folded') } catch { /* private window: not kept */ }
-    return !f
-  })
-  return [folded, toggle]
+  const set = (m: NavMode) => {
+    try { localStorage.setItem(NAV_KEY, m) } catch { /* private window: not kept */ }
+    setLocal(m)
+  }
+  return [mode, set]
 }
 
 export default function AppFrame({
@@ -69,8 +87,10 @@ export default function AppFrame({
   onSignOut: () => void
   children: ReactNode
 }) {
-  const [folded, toggleFold] = useFolded()
-  const Fold = folded ? PanelLeftOpen : PanelLeftClose
+  const [mode, setMode] = useNavMode()
+  const [hovering, setHovering] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const folded = !(mode === 'open' || (mode === 'hover' && (hovering || menu)))
 
   return (
     <div className="min-h-screen">
@@ -96,28 +116,36 @@ export default function AppFrame({
       </header>
 
       <div className="flex">
+        {/* The outer box holds the page's space; in hover mode the panel inside opens over the page instead of pushing it. */}
+        <div className={clsx(
+          'sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 transition-[width] duration-200 sm:top-16 sm:h-[calc(100vh-4rem)] lg:block print:!hidden',
+          mode === 'open' ? 'w-60' : 'w-16',
+        )}>
         <aside
+          onMouseEnter={() => setHovering(true)}
+          onMouseLeave={() => setHovering(false)}
+          onFocus={() => setHovering(true)}
+          onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovering(false) }}
           className={clsx(
-            'sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-ink-200 bg-surface py-3 transition-[width] duration-200 sm:top-16 sm:h-[calc(100vh-4rem)] lg:flex print:!hidden',
+            'absolute inset-y-0 left-0 z-20 flex flex-col border-r border-ink-200 bg-surface py-3 transition-[width,box-shadow] duration-200',
             folded ? 'w-16 px-2' : 'w-60 px-3',
+            mode === 'hover' && !folded && 'shadow-xl',
           )}
           aria-label={`${app} pages`}
         >
-          <div className={clsx('mb-2 flex items-center', folded ? 'justify-center' : 'justify-between pl-2')}>
-            {!folded && <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">{app}</span>}
-            <button onClick={toggleFold} className="btn-icon" aria-expanded={!folded}
-              aria-label={folded ? 'Open the menu' : 'Fold the menu'} title={folded ? 'Open the menu' : 'Fold the menu'}>
-              <Fold className="h-4.5 w-4.5 text-ink-400" />
-            </button>
+          <div className={clsx('mb-2 flex h-9 items-center', folded ? 'justify-center' : 'pl-2')}>
+            {folded
+              ? <span className="h-1.5 w-1.5 rounded-full bg-cyrixRed-600" aria-hidden="true" />
+              : <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">{app}</span>}
           </div>
 
-          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
             {items.map(item => (
               <PanelLink key={item.to} item={item} folded={folded} />
             ))}
           </nav>
 
-          <div className="mt-2 border-t border-ink-100 pt-2">
+          <div className="mt-2 flex flex-col gap-0.5 border-t border-ink-100 pt-2">
             <a href="/" title={folded ? 'All apps' : undefined}
               className={clsx('nav-link w-full', folded && 'justify-center px-0')}>
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500">
@@ -125,8 +153,22 @@ export default function AppFrame({
               </span>
               {!folded && <span className="truncate">All apps</span>}
             </a>
+            <div className="relative">
+              <button type="button" onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-haspopup="menu"
+                title={`Side menu: ${MODES.find(m => m.id === mode)?.label}`}
+                className={clsx('nav-link w-full', folded && 'justify-center px-0')}>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-400">
+                  <PanelLeft className="h-4 w-4" />
+                </span>
+                {!folded && <span className="truncate text-ink-400">Side menu</span>}
+              </button>
+              {menu && (
+                <ModeMenu mode={mode} onPick={m => { setMode(m); setMenu(false); if (m !== 'hover') setHovering(false) }} onClose={() => setMenu(false)} />
+              )}
+            </div>
           </div>
         </aside>
+        </div>
 
         <main className="mx-auto min-w-0 max-w-7xl flex-1 px-4 py-6 pb-28 lg:pb-6">
           {children}
@@ -196,5 +238,30 @@ function PanelLink({ item, folded }: { item: NavItem; folded: boolean }) {
         </>
       )}
     </NavLink>
+  )
+}
+
+/** The three ways the panel can sit; opens upward from its button and closes on a pick, Escape or a press elsewhere. */
+function ModeMenu({ mode, onPick, onClose }: { mode: NavMode; onPick: (m: NavMode) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [onClose])
+  return (
+    <div ref={ref} role="menu" aria-label="Side menu"
+      className="absolute bottom-full left-0 z-30 mb-1 w-52 rounded-xl border border-ink-200 bg-surface p-1 shadow-xl">
+      <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">Side menu</p>
+      {MODES.map(m => (
+        <button key={m.id} type="button" role="menuitemradio" aria-checked={mode === m.id} onClick={() => onPick(m.id)}
+          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-ink-700 hover:bg-ink-100">
+          <span className="flex h-4 w-4 items-center justify-center">{mode === m.id && <Check className="h-4 w-4 text-ink-900" />}</span>
+          {m.label}
+        </button>
+      ))}
+    </div>
   )
 }
