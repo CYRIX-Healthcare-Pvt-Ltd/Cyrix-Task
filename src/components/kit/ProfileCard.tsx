@@ -1,7 +1,8 @@
-// cyrix-nav-kit v3 — keep identical across apps.
+// cyrix-nav-kit v3.1 — keep identical across apps.
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { Grid2x2, Keyboard, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Grid2x2, IdCard, Keyboard, LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import { readTheme, setTheme, THEME_KEY, type Theme } from '@/lib/theme'
 import { isMac } from './Switcher'
@@ -19,7 +20,7 @@ const THEMES: Array<{ id: Theme; label: string; icon: typeof Sun }> = [
   { id: 'system', label: 'System', icon: Monitor },
 ]
 
-export default function ProfileCard({ user, onSignOut, onSwitcher }: { user?: Who; onSignOut: () => void; onSwitcher: () => void }) {
+export default function ProfileCard({ user, onSignOut, onSwitcher, profileTo }: { user?: Who; onSignOut: () => void; onSwitcher: () => void; profileTo?: string }) {
   const [open, setOpen] = useState(false)
   const [theme, setLocal] = useState<Theme>(readTheme)
   const ref = useRef<HTMLDivElement>(null)
@@ -78,6 +79,12 @@ export default function ProfileCard({ user, onSignOut, onSwitcher }: { user?: Wh
           </div>
 
           <div className="flex flex-col gap-0.5 border-t border-ink-100 pt-1.5">
+            {profileTo && (
+              <Link to={profileTo} onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink-700 hover:bg-ink-100">
+                <IdCard className="h-4 w-4 text-ink-400" />My profile
+              </Link>
+            )}
             <button type="button" onClick={() => { setOpen(false); onSwitcher() }}
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-ink-700 hover:bg-ink-100">
               <Keyboard className="h-4 w-4 text-ink-400" />
