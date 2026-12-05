@@ -1,4 +1,4 @@
-// cyrix-nav-kit v3 — keep identical across apps. Only Shell.tsx differs per app.
+// cyrix-nav-kit v3.2 — keep identical across apps. Only Shell.tsx differs per app.
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
@@ -33,6 +33,14 @@ import { TONE_SOFT, TONE_TEXT, type Tone } from '@/lib/tones'
  * and confirm boxes drawn here (kit/notify), and the tab title
  * "Cyra · <app> · <page>" from whichever page is open. The rest of the kit
  * (kit/states, kit/DataTable, kit/format) is for the pages themselves.
+ *
+ * v3.1 (5 Dec, for Travel and Revive): `actions` puts a module's own
+ * buttons (bell, feedback) in the top bar before the profile card, and
+ * `profileTo` adds "My profile" to the card for modules that have that page.
+ *
+ * v3.2 (5 Dec, Kevin): the open panel is 13 rem (208 px), not 15, so it
+ * holds the labels without a band of blank space; a label too long for it
+ * ends in an ellipsis and shows whole on hover.
  */
 export type NavItem = {
   to: string
@@ -95,7 +103,7 @@ function useNavMode(): [NavMode, (m: NavMode) => void] {
 }
 
 export default function AppFrame({
-  app, items, user, onSignOut, children, phoneBar, wide = false,
+  app, items, user, onSignOut, children, phoneBar, wide = false, actions, profileTo,
 }: {
   /** The module's name, shown at the head of the panel. */
   app: string
@@ -110,6 +118,10 @@ export default function AppFrame({
   phoneBar?: string[]
   /** Past 1536 px the page uses the whole width instead of an 80 rem column (wide tables). */
   wide?: boolean
+  /** The module's own top-bar buttons (bell, feedback), drawn before the profile card. */
+  actions?: ReactNode
+  /** The module's own profile page, offered on the profile card. */
+  profileTo?: string
 }) {
   const [mode, setMode] = useNavMode()
   const [hovering, setHovering] = useState(false)
@@ -154,7 +166,8 @@ export default function AppFrame({
             <button type="button" onClick={() => setSwitcher(true)} className="btn-icon md:hidden" aria-label="Go to a page or app">
               <Search className="h-4.5 w-4.5" />
             </button>
-            <ProfileCard user={user} onSignOut={onSignOut} onSwitcher={() => setSwitcher(true)} />
+            {actions}
+            <ProfileCard user={user} onSignOut={onSignOut} onSwitcher={() => setSwitcher(true)} profileTo={profileTo} />
             <ThemeToggle />
             <button onClick={onSignOut} className="btn-icon" aria-label="Sign out" title="Sign out">
               <LogOut className="h-4.5 w-4.5 text-cyrixRed-600" />
@@ -167,7 +180,7 @@ export default function AppFrame({
         {/* The outer box holds the page's space; in hover mode the panel inside opens over the page instead of pushing it. It carries z-20 itself: sticky makes it a stacking context, so without it a page's own raised boxes (filters, pinned columns) drew over the opened panel (Adrian, 5 Dec). */}
         <div className={clsx(
           'sticky top-14 z-20 hidden h-[calc(100vh-3.5rem)] shrink-0 transition-[width] duration-200 sm:top-16 sm:h-[calc(100vh-4rem)] lg:block print:!hidden',
-          mode === 'open' ? 'w-60' : 'w-16',
+          mode === 'open' ? 'w-52' : 'w-16',
         )}>
         <aside
           onMouseEnter={() => setHovering(true)}
@@ -176,7 +189,7 @@ export default function AppFrame({
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovering(false) }}
           className={clsx(
             'absolute inset-y-0 left-0 z-20 flex flex-col border-r border-ink-200 bg-surface py-3 transition-[width,box-shadow] duration-200',
-            folded ? 'w-16 px-2' : 'w-60 px-3',
+            folded ? 'w-16 px-2' : 'w-52 px-3',
             mode === 'hover' && !folded && 'shadow-xl',
           )}
           aria-label={`${app} pages`}
@@ -303,7 +316,7 @@ function PanelLink({ item, folded }: { item: NavItem; folded: boolean }) {
     <NavLink
       to={item.to}
       end={item.end}
-      title={folded ? `${item.label}${count ? ` · ${count} waiting` : ''}` : undefined}
+      title={`${item.label}${count ? ` · ${count} waiting` : ''}`}
       aria-label={folded ? item.label : undefined}
       className={clsx('nav-link w-full', folded && 'justify-center px-0')}
     >
