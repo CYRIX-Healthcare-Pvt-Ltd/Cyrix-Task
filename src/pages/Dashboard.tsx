@@ -8,7 +8,8 @@ import { CritPill } from '@/components/Criticality'
 import { ACCENT } from '@/components/TaskForm'
 import PeriodPick from '@/components/PeriodPick'
 import PersonSelect, { usePersonChoice } from '@/components/PersonSelect'
-import { Alert, ChartLoader } from '@/components/ui'
+import { ChartLoader } from '@/components/ui'
+import { Failed } from '@/components/kit/states'
 import { TONE_TEXT, type Tone } from '@/lib/tones'
 import { monthOf, monthTitle, isScheduled, shortDay, today, useMe, useTasks } from '@/lib/tasks'
 import {
@@ -86,7 +87,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {q.error && <Alert kind="error">{(q.error as Error).message}</Alert>}
+      {q.error && <Failed error={q.error} onRetry={() => void q.refetch()} />}
       {q.isLoading && !q.data && <div className="card grid place-items-center p-10"><ChartLoader /></div>}
 
       {q.data && (

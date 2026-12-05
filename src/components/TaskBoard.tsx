@@ -12,7 +12,8 @@ import SourceTabs, { type Source } from '@/components/SourceTabs'
 import { AddTask } from '@/components/TaskForm'
 import AssignTask from '@/components/AssignTask'
 import { CRITICALITY, CritBars } from '@/components/Criticality'
-import { Alert, ChartLoader, EmptyState } from '@/components/ui'
+import { ChartLoader, EmptyState } from '@/components/ui'
+import { Failed } from '@/components/kit/states'
 import {
   CRIT_ORDER, LOOK_DOT, LOOK_ORDER, addDays, dayInSentence, firstName, isScheduled, lookOf, monthOf, monthTitle,
   shortDay, today, useMe, usePeople, useTasks,
@@ -122,7 +123,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
 
   const who = !manage ? {} : person ? { employeeId: person.id } : { team: true }
   // Every task, whatever its month (the user, 24 Oct: "why month wise? not needed").
-  const { data, isLoading, error } = useTasks(ALL_TIME, who)
+  const { data, isLoading, error, refetch } = useTasks(ALL_TIME, who)
   const tasks = useMemo(() => data ?? [], [data])
   // Who the other side is, in a word: my manager on my own tasks; the person, or "your team", on theirs.
   const other = !manage ? firstName(me?.manager_name) || 'your manager' : person ? firstName(person.full_name) : 'your team'
@@ -319,7 +320,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
           </p>
         </div>
 
-        {error && <Alert kind="error">{(error as Error).message}</Alert>}
+        {error && <Failed error={error} onRetry={() => void refetch()} />}
         {isLoading && !data && <div className="card grid place-items-center p-10"><ChartLoader /></div>}
 
         {/* A table on a computer, a column for each thing (the user, 24 Oct); the cards on a phone. */}

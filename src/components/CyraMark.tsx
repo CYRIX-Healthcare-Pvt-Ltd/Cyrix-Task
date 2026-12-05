@@ -1,4 +1,4 @@
-// cyrix-nav-kit v1 — keep identical across apps (see AppFrame.tsx).
+// cyrix-nav-kit v2 — keep identical across apps (see AppFrame.tsx).
 import wordmark from '@/assets/cyrix-wordmark.png'
 import wordmarkWhite from '@/assets/cyrix-wordmark-white.png'
 
