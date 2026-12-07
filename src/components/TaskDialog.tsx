@@ -10,6 +10,7 @@ import { CritPicker, CritPill, critOf } from '@/components/Criticality'
 import IconChip from '@/components/IconChip'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
 import { DueField, TaskFields, dueProblem, fieldsProblem, type Fields } from '@/components/TaskForm'
 import type { Opening } from '@/components/TaskRow'
 import { useAuth } from '@/contexts/AuthContext'
@@ -22,10 +23,10 @@ import {
   timeWords,
 } from '@/lib/tasks'
 
-type Step = 'view' | 'complete' | 'edit' | 'remind' | 'due' | 'approve' | 'sendback' | 'reopen' | 'delete'
+type Step = 'view' | 'complete' | 'edit' | 'remind' | 'reminded' | 'due' | 'approve' | 'sendback' | 'reopen' | 'delete'
 
 const STEP_TITLE: Record<Exclude<Step, 'view'>, string> = {
-  complete: 'Mark complete', edit: 'Change the task', remind: 'Send a reminder', due: 'Change the due date',
+  complete: 'Mark complete', edit: 'Change the task', remind: 'Send a reminder', reminded: 'Reminder sent', due: 'Change the due date',
   approve: 'Approve', sendback: 'Send back', reopen: 'Reopen the task', delete: 'Delete the task',
 }
 
@@ -202,7 +203,23 @@ export default function TaskDialog({
 
           {/* Progress: the person's; seen by the manager (the user, 24 Oct). */}
           {t.status === 'open' && (manage
-            ? <ProgressShown value={t.progress} />
+            // The bar and the two nudges on one line; on a phone the buttons are icons only (the user, 1 Dec).
+            ? (
+              <div className="flex items-end gap-3 sm:gap-4">
+                <div className="min-w-0 flex-1"><ProgressShown value={t.progress} /></div>
+                {!isScheduled(t) && (
+                  <div className="flex shrink-0 gap-2">
+                    <button type="button" className="btn-secondary max-sm:!px-3" onClick={() => go('remind')} aria-label="Send reminder">
+                      <BellRing className="bell-ring h-4 w-4 text-violet-500" /><span className="max-sm:hidden">Send reminder</span>
+                    </button>
+                    <a href={waLink(taskMessage('reminder', t))} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"
+                      className="btn-press inline-flex items-center gap-2 rounded-xl bg-[#128C7E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B6B60] max-sm:px-3">
+                      <WaIcon className="wa-ring h-4 w-4" /><span className="max-sm:hidden">WhatsApp</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            )
             : <StatusPicker task={t} onCompleted={() => go('complete')} />)}
 
 
@@ -213,11 +230,6 @@ export default function TaskDialog({
               <p className="text-sm text-ink-600">
                 {assigner ? `${assigner} approves it, or sends it back to you with a reason.` : manager ? `${manager} approves it, or sends it back to you with a reason.` : 'It waits for your reporting manager’s approval.'}
               </p>
-            )}
-            {manage && t.status === 'open' && !isScheduled(t) && (
-              <button type="button" className="btn-secondary" onClick={() => go('remind')}>
-                <BellRing className="bell-ring h-4 w-4 text-violet-500" /> Send reminder
-              </button>
             )}
             {manage && t.status === 'done' && (
               <>
@@ -287,8 +299,25 @@ export default function TaskDialog({
           help={`${owner} sees it on this task, marked new, the next time ${owner} opens My Task.${t.reminders > 0 && t.last_reminded_at ? ` Reminded ${plural(t.reminders, 'time')} so far, last ${dateTime(t.last_reminded_at)}.` : ''}`}
           button={<><BellRing className="bell-ring h-4 w-4" /> Send reminder</>}
           busy={act.isPending} error={error} onBack={back}
-          onSubmit={async note => { if (await run({ fn: 'task_remind', args: { p_task_id: t.id, p_note: note || null } }, `Reminder sent to ${owner}`)) onClose() }}
+          onSubmit={async note => {
+            if (!(await run({ fn: 'task_remind', args: { p_task_id: t.id, p_note: note || null } }, `Reminder sent to ${owner}`))) return
+            // From the list's Remind: WhatsApp offered next (the user, 2 Dec); inside the task it already sits beside Send reminder.
+            if (opening === 'remind') go('reminded'); else onClose()
+          }}
         />
+      )}
+
+      {step === 'reminded' && (
+        <div className="space-y-4">
+          <p className="text-sm font-medium text-ink-800">Reminder sent to {owner}</p>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <a href={waLink(taskMessage('reminder', t))} target="_blank" rel="noopener noreferrer"
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#128C7E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0B6B60]">
+              <WaIcon className="wa-ring h-5 w-5" />Also on WhatsApp
+            </a>
+            <button type="button" className="btn-secondary px-5" onClick={onClose}>OK</button>
+          </div>
+        </div>
       )}
 
       {step === 'approve' && (
@@ -352,10 +381,10 @@ export default function TaskDialog({
 }
 
 const STEP_ICON: Record<Exclude<Step, 'view'>, LucideIcon> = {
-  complete: CheckCircle2, edit: Pencil, remind: BellRing, due: CalendarClock, approve: BadgeCheck, sendback: Undo2, reopen: RotateCcw, delete: Trash2,
+  complete: CheckCircle2, edit: Pencil, remind: BellRing, reminded: BellRing, due: CalendarClock, approve: BadgeCheck, sendback: Undo2, reopen: RotateCcw, delete: Trash2,
 }
 const STEP_TONE: Record<Exclude<Step, 'view'>, Tone> = {
-  complete: 'green', edit: 'slate', remind: 'violet', due: 'sky', approve: 'green', sendback: 'rose', reopen: 'orange', delete: 'red',
+  complete: 'green', edit: 'slate', remind: 'violet', reminded: 'violet', due: 'sky', approve: 'green', sendback: 'rose', reopen: 'orange', delete: 'red',
 }
 
 /**
@@ -486,7 +515,7 @@ function StatusPicker({ task: t, onCompleted }: { task: Task; onCompleted: () =>
           <CheckCircle2 className="h-4 w-4" /> <span className="max-[380px]:hidden">Mark </span>complete
         </button>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress, lookOf(t) === 'overdue'), boxShadow: `0 0 4px color-mix(in srgb, ${progressColor(t.progress, lookOf(t) === 'overdue')} 40%, transparent)` }} /></div>
+      <div className="h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${t.progress}%`, background: progressColor(t.progress), boxShadow: `0 0 4px color-mix(in srgb, ${progressColor(t.progress)} 40%, transparent)` }} /></div>
       {error && <Alert kind="error">{error}</Alert>}
     </div>
   )

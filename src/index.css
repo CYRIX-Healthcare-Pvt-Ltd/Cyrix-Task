@@ -1606,6 +1606,8 @@
 /* Remind: the bell rings on hover (the user, 18 Nov: "why no hover to shaking bell?"). */
 @media (prefers-reduced-motion: no-preference) {
   button:hover .bell-ring, button:focus-visible .bell-ring { animation: bell-ring 700ms ease-in-out; transform-origin: 50% 10%; }
+  /* The WhatsApp mark rings the same way (the user, 1 Dec). */
+  a:hover .wa-ring, a:focus-visible .wa-ring { animation: bell-ring 700ms ease-in-out; transform-origin: 50% 50%; }
 }
 @keyframes bell-ring {
   0%, 100% { transform: rotate(0); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); }
@@ -1617,3 +1619,26 @@
 input.field-missing, textarea.field-missing { border-color: rgb(239 68 68) !important; }
 @keyframes field-nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .field-missing { animation: none; } }
+
+/*
+ * cyrix-nav-kit v2 — the portal's header mark (CyraMark.tsx), sized and
+ * spaced as cyrix-platform/src/index.css draws it, so the corner reads the
+ * same on app.cyrix.in and inside every module.
+ */
+.cyra-mark { display: flex; align-items: center; gap: 0.7rem; flex: none; color: rgb(var(--ink-900)); }
+.cyra-word { display: block; height: 20px; width: auto; fill: currentColor; overflow: visible; }
+.cyra-word .cyra-dot { fill: #ed1c24; }
+.cyra-by {
+  display: flex; align-items: center; gap: 0.35rem; padding-left: 0.7rem;
+  border-left: 1px solid rgb(var(--ink-200));
+  font-size: 0.7rem; font-weight: 500; letter-spacing: 0.02em; color: rgb(var(--ink-500));
+}
+.cyra-by img { display: block; height: 10px; width: auto; opacity: 0.85; }
+.cyra-by .cyra-by-dark { display: none; }
+:root[data-theme='dark'] .cyra-by .cyra-by-light { display: none; }
+:root[data-theme='dark'] .cyra-by .cyra-by-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cyra-by .cyra-by-light { display: none; }
+  :root:not([data-theme='light']) .cyra-by .cyra-by-dark { display: block; }
+}
+@media (max-width: 379px) { .cyra-by { display: none; } }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowDownUp, BellRing, CalendarPlus, ListChecks, Search, UserPlus, X } from 'lucide-react'
@@ -8,10 +8,12 @@ import TaskRow, { type Opening } from '@/components/TaskRow'
 import TaskDialog from '@/components/TaskDialog'
 import TaskTable from '@/components/TaskTable'
 import IconChip from '@/components/IconChip'
+import SourceTabs, { type Source } from '@/components/SourceTabs'
 import { AddTask } from '@/components/TaskForm'
 import AssignTask from '@/components/AssignTask'
 import { CRITICALITY, CritBars } from '@/components/Criticality'
-import { Alert, ChartLoader, EmptyState } from '@/components/ui'
+import { ChartLoader, EmptyState } from '@/components/ui'
+import { Failed } from '@/components/kit/states'
 import {
   CRIT_ORDER, LOOK_DOT, LOOK_ORDER, addDays, dayInSentence, firstName, isScheduled, lookOf, monthOf, monthTitle,
   shortDay, today, useMe, usePeople, useTasks,
@@ -27,8 +29,6 @@ type View = 'all' | 'pending' | 'approved' | 'waiting'
 /** The days the board counts, after the search (the user, 24 Oct: "if I select this month so total, pending and rest should be based on that"). */
 type Period = 'this' | 'all' | 'range'
 /** Given by the manager, or added by the person (the user, 24 Oct: "self assigned will be also there … how to filter it?"). */
-type Source = 'any' | 'assigned' | 'self'
-const SOURCES: Array<[Source, string]> = [['assigned', 'Assigned'], ['self', 'Self-added'], ['any', 'All']]
 /** How the list is ordered (the user, 18 Nov: "sort ie newest or oldest, newest completed"). */
 type Sort = 'smart' | 'newest' | 'oldest' | 'due_soon' | 'due_late' | 'done_new' | 'done_old'
 const SORT_WORD: Record<Sort, string> = {
@@ -123,7 +123,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
 
   const who = !manage ? {} : person ? { employeeId: person.id } : { team: true }
   // Every task, whatever its month (the user, 24 Oct: "why month wise? not needed").
-  const { data, isLoading, error } = useTasks(ALL_TIME, who)
+  const { data, isLoading, error, refetch } = useTasks(ALL_TIME, who)
   const tasks = useMemo(() => data ?? [], [data])
   // Who the other side is, in a word: my manager on my own tasks; the person, or "your team", on theirs.
   const other = !manage ? firstName(me?.manager_name) || 'your manager' : person ? firstName(person.full_name) : 'your team'
@@ -174,6 +174,14 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
   const list = sortNow === 'smart' ? listed : [...listed].sort(SORT_BY[sortNow])
   const fresh = tasks.filter(t => t.unseen > 0).sort(byDue)
   const openTask = open ? tasks.find(t => t.id === open.id) ?? null : null
+  // A link with ?task= (WhatsApp's) opens that task once the list has it.
+  const linked = params.get('task')
+  const [linkDone, setLinkDone] = useState(false)
+  useEffect(() => {
+    if (!linked || linkDone || !data) return
+    if (tasks.some(t => t.id === linked)) setOpen({ id: linked, opening: 'view' })
+    setLinkDone(true)
+  }, [linked, linkDone, data, tasks])
 
   const onOpen = (t: Task, opening: Opening = 'view') => setOpen({ id: t.id, opening })
   const row = (t: Task, showDue: boolean) => (
@@ -239,14 +247,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
           )}
         </label>
         <PeriodPick className="lg:shrink-0" period={period} onPeriod={setPeriod} range={range} onRange={setRange} />
-        <div role="radiogroup" aria-label="Assigned or self-added" className="grid grid-cols-3 rounded-lg border border-ink-200 bg-surface p-0.5 lg:inline-grid lg:shrink-0">
-          {SOURCES.map(([k, word]) => (
-            <button key={k} type="button" role="radio" aria-checked={source === k} onClick={() => setSource(k)}
-              className={clsx('btn-press whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium', source === k ? 'bg-ink-900 text-onInk' : 'text-ink-600 hover:bg-ink-50')}>
-              {word}
-            </button>
-          ))}
-        </div>
+        <SourceTabs value={source} onChange={setSource} className="lg:inline-grid lg:shrink-0" />
         <DropPick label="How critical" value={crit} onChange={setCrit} className="max-sm:hidden lg:w-36 lg:shrink-0" options={critOptions} />
         <DropPick label="Sort" value={sortNow} onChange={setSort} align="right" className="max-sm:hidden lg:w-40 lg:shrink-0"
           icon={<ArrowDownUp className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />}
@@ -319,7 +320,7 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
           </p>
         </div>
 
-        {error && <Alert kind="error">{(error as Error).message}</Alert>}
+        {error && <Failed error={error} onRetry={() => void refetch()} />}
         {isLoading && !data && <div className="card grid place-items-center p-10"><ChartLoader /></div>}
 
         {/* A table on a computer, a column for each thing (the user, 24 Oct); the cards on a phone. */}

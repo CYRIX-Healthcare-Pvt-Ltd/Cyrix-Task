@@ -59,7 +59,7 @@ export default function TaskTable({ tasks, manage, now, managerName, onOpen }: {
                       <span className={clsx(chip, 'self-center', look === 'overdue' ? TONE_CLASS.red : t.progress > 0 ? TONE_CLASS.sky : TONE_CLASS.slate)}>
                         {look === 'overdue' ? 'Overdue · ' : ''}{progressWord(t.progress)}{t.progress > 0 ? ` · ${t.progress}%` : ''}
                       </span>
-                      {t.progress > 0 && <span className="h-1 overflow-hidden rounded-full bg-ink-100"><span className="block h-full rounded-full" style={{ width: `${t.progress}%`, background: progressColor(t.progress, look === 'overdue') }} /></span>}
+                      {t.progress > 0 && <span className="h-1 overflow-hidden rounded-full bg-ink-100"><span className="block h-full rounded-full" style={{ width: `${t.progress}%`, background: progressColor(t.progress) }} /></span>}
                     </span>
                   )
               return (

@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { CheckCircle2, Hourglass, ListChecks, Search, Timer, Users, type LucideIcon } from 'lucide-react'
 import IconChip from '@/components/IconChip'
+import SourceTabs from '@/components/SourceTabs'
 import { CritPill } from '@/components/Criticality'
 import { ACCENT } from '@/components/TaskForm'
 import PeriodPick from '@/components/PeriodPick'
 import PersonSelect, { usePersonChoice } from '@/components/PersonSelect'
-import { Alert, ChartLoader } from '@/components/ui'
+import { ChartLoader } from '@/components/ui'
+import { Failed } from '@/components/kit/states'
 import { TONE_TEXT, type Tone } from '@/lib/tones'
 import { monthOf, monthTitle, isScheduled, shortDay, today, useMe, useTasks } from '@/lib/tasks'
 import {
@@ -79,18 +81,13 @@ export default function Dashboard() {
             options={[['mine', 'Mine'], ['team', 'My team']]}
           />
           {team && (
-            <Segmented
-              label="Assigned or self-added"
-              value={source}
-              onChange={v => setSource(v as 'assigned' | 'self' | 'any')}
-              options={[['assigned', 'Assigned'], ['self', 'Self-added'], ['any', 'All']]}
-            />
+            <SourceTabs value={source} onChange={setSource} className="inline-grid" />
           )}
           {team && people && people.length > 0 && <PersonSelect people={people} person={person} onChange={setPerson} />}
         </div>
       )}
 
-      {q.error && <Alert kind="error">{(q.error as Error).message}</Alert>}
+      {q.error && <Failed error={q.error} onRetry={() => void q.refetch()} />}
       {q.isLoading && !q.data && <div className="card grid place-items-center p-10"><ChartLoader /></div>}
 
       {q.data && (
