@@ -152,6 +152,13 @@ sender and Outlook web link (the link only for the task's maker), but no copy
 of the mail itself. `vercel.json` (here and in the portal)
 lets only `/tasks/outlook*` be framed by Outlook.
 
+**Telling someone on WhatsApp** (since 1 Dec 2026): after Assign, in an open
+team task, and after a reminder, a WhatsApp chat opens with the task typed
+(status, due, criticality and a link). It is a plain `wa.me` chat link, not
+the WhatsApp API, and `?task=<id>` in the link opens that task.
+
+**The shared Cyra frame** (since 5 Dec 2026): the Cyra mark top left, the side menu (expanded, collapsed or open on hover, remembered in `cyrix.nav`), the theme shared through `cyrix.theme` and the Ctrl+K app switcher, the same in every Cyrix app. Here it is `src/components/AppFrame.tsx`, `CyraMark.tsx` and `components/kit/*`. Change it in every app together; see the [nav kit](https://github.com/CYRIX-Healthcare-Pvt-Ltd/cyrix-platform/blob/main/docs/NAV-KIT.md).
+
 ## Related docs
 
 - [cyrix-platform README](https://github.com/CYRIX-Healthcare-Pvt-Ltd/cyrix-platform#readme): the portal and how a module is added
