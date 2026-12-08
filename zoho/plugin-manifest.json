@@ -1,0 +1,13 @@
+{
+  "locale": ["en"],
+  "defaultLocale": "en",
+  "service": "MAIL",
+  "storage": false,
+  "whiteListedDomains": ["https://app.cyrix.in"],
+  "modules": {
+    "widgets": [
+      { "location": "zoho.mail.preview.rightpanel", "name": "My Task", "url": "/app/widget.html" }
+    ]
+  },
+  "config": []
+}
