@@ -32,7 +32,7 @@
       ]
     },
     {
-      "source": "/((?!tasks/(outlook|zoho)).*)",
+      "source": "/((?!tasks/outlook|tasks/zoho).*)",
       "headers": [
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
