@@ -9,7 +9,7 @@ import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
 import { dropUploads, uploadFiles, useAttach } from '@/components/Attach'
 import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
-import { TaskFields, fieldsProblem, pointAt, type Fields } from '@/components/TaskForm'
+import { ACCENT, TaskFields, fieldsProblem, pointAt, type Fields } from '@/components/TaskForm'
 import { clockNow, dayInSentence, firstName, timeWords, today, useTaskAction, type Criticality, type Person } from '@/lib/tasks'
 
 /**
@@ -77,6 +77,8 @@ export default function AssignTask({ people, preselect, onClose }: {
   const flipShown = () => setChosen(s => { const n = new Set(s); for (const { p } of shown) { if (allShown) n.delete(p.id); else n.add(p.id) } return n })
 
   const problem = chosen.size === 0 ? 'Choose who the task is for.' : (!sched ? 'Choose the scheduled date.' : sched < now ? 'The scheduled date cannot be before today.' : null) ?? fieldsProblem(f, now) ?? (f.details.trim() ? null : 'Add a task description.') ?? (f.due < sched ? 'The due date cannot be before the scheduled date.' : null) ?? (crit ? null : 'Choose how critical the task is.') ?? (time && f.due === now && time <= clockNow() ? 'That due time has passed.' : null) ?? (time && f.due === sched && time <= '09:00' ? 'The task reaches them at 9 AM, so the due time must be after 9 AM.' : null)
+  // The window takes on the criticality's colour, as Add a task does (the user, 9 Dec).
+  const accent = crit ? ACCENT[crit] : null
   const one = chosen.size === 1 ? people.find(p => chosen.has(p.id)) : null
 
   const submit = async (e: FormEvent) => {
@@ -118,8 +120,14 @@ export default function AssignTask({ people, preselect, onClose }: {
   }
 
   return (
-    <Dialog title="Assign a task" icon={<IconChip icon={UserPlus} tone="teal" />} onClose={onClose} wide>
+    <Dialog title="Assign a task" onClose={onClose} twoSide accent={accent}
+      icon={accent
+        ? <span key={crit} aria-hidden className="crit-icon grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ color: accent, background: `color-mix(in srgb, ${accent} 16%, transparent)` }}><UserPlus className="h-4 w-4" /></span>
+        : <IconChip icon={UserPlus} tone="teal" />}>
       <form onSubmit={submit} className="space-y-4">
+        {/* Two sides on a computer (the user, 9 Dec): who and what on the left; how critical, remarks and files on the right. */}
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="min-w-0 space-y-4">
         <div ref={listBox} data-field="people">
           <div className="flex items-baseline justify-between gap-2">
             <span className="label !mb-0">Assign to</span>
@@ -174,7 +182,9 @@ export default function AssignTask({ people, preselect, onClose }: {
           </div>}
         </div>
 
-        <TaskFields value={f} onChange={setF} now={now} scheduled={{ value: sched, onChange: setSched }} time={{ value: time, onChange: setTime }} />
+        <TaskFields value={f} onChange={setF} now={now} scheduled={{ value: sched, onChange: setSched }} time={{ value: time, onChange: setTime, accent }} />
+        </div>
+        <div className="min-w-0 space-y-4">
         <div>
           <span className="label" id="assign-crit">How critical</span>
           <CritPicker value={crit} onChange={setCrit} labelledBy="assign-crit" />
@@ -184,11 +194,14 @@ export default function AssignTask({ people, preselect, onClose }: {
           <textarea className="input min-h-[72px] resize-y" value={remarks} onChange={e => setRemarks(e.target.value)} maxLength={2000} rows={2} placeholder="Anything they should keep in mind" />
         </label>
         {attach.body}
+        </div>
+        </div>
 
         {(error || (tried && problem)) && <Alert kind="error">{error ?? problem}</Alert>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={act.isPending || uploading}>
+          <button type="submit" className="btn-primary transition-colors duration-300" disabled={act.isPending || uploading}
+            style={accent && !problem ? { background: accent, color: crit === 'moderate' ? 'rgb(40 24 0)' : '#fff', borderColor: accent } : undefined}>
             {act.isPending || uploading ? <Spinner className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
             {chosen.size <= 1 ? (one ? `Assign to ${firstName(one.full_name)}` : 'Assign') : `Assign to ${chosen.size} people`}
           </button>

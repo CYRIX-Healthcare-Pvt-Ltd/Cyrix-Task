@@ -11,13 +11,15 @@ import { X } from 'lucide-react'
  * one change: the first box to type in takes the cursor, not the cross.
  */
 export default function Dialog({
-  title, icon, children, onClose, wide = false, label, accent = null, tools,
+  title, icon, children, onClose, wide = false, twoSide = false, label, accent = null, tools,
 }: {
   title: ReactNode
   icon?: ReactNode
   children: ReactNode
   onClose: () => void
   wide?: boolean
+  /** Two columns on a computer: as wide as a laptop allows, one column on a phone. */
+  twoSide?: boolean
   /** Said to a screen reader when the title is more than words. */
   label?: string
   /** A colour the window takes on, washing in from the top when it changes (the add window, by how critical). */
@@ -79,7 +81,7 @@ export default function Dialog({
         onClick={e => e.stopPropagation()}
         data-accent={accent ? '' : undefined}
         style={accent ? ({ '--accent': accent } as CSSProperties) : undefined}
-        className={`dialog-panel outline-none animate-pop-in relative max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
+        className={`dialog-panel outline-none animate-pop-in relative max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl ${twoSide ? 'sm:max-w-2xl lg:max-w-5xl lg:max-h-[96vh]' : wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
       >
         {accent && <div key={accent} aria-hidden className="dialog-accent" />}
         <div className="relative flex items-start justify-between gap-3">

@@ -221,9 +221,20 @@ export function AddTask({ due, onClose, onAdded }: { due: string; onClose: () =>
         : <IconChip icon={CalendarPlus} tone="sky" />}
       accent={accent}
       onClose={keepAndClose}
+      twoSide
     >
       <form onSubmit={submit} className="space-y-4">
+        {/* Two sides on a computer, so the whole form shows without scrolling (the user, 9 Dec): the task on the left,
+            who is told, how critical and the files on the right. One column on a phone. */}
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="min-w-0 space-y-4">
         <TaskFields value={f} onChange={setF} now={now} time={{ value: time, onChange: setTime, accent }} />
+        </div>
+        <div className="min-w-0 space-y-4">
+        <div data-field="crit">
+          <span className="label" id="crit-label">How critical</span>
+          <CritPicker value={crit} onChange={setCrit} labelledBy="crit-label" />
+        </div>
         {me?.manager_id && (
           <button type="button" role="switch" aria-checked={notify} onClick={() => setNotify(v => !v)}
             className="btn-press flex w-full items-center gap-3 rounded-xl border border-ink-200 p-3 text-left hover:bg-ink-50">
@@ -237,11 +248,9 @@ export function AddTask({ due, onClose, onAdded }: { due: string; onClose: () =>
             </span>
           </button>
         )}
-        <div data-field="crit">
-          <span className="label" id="crit-label">How critical</span>
-          <CritPicker value={crit} onChange={setCrit} labelledBy="crit-label" />
-        </div>
         {attach.body}
+        </div>
+        </div>
         {(error || (tried && problem)) && <Alert kind="error">{error ?? problem}</Alert>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={cancel}>Cancel</button>
