@@ -132,6 +132,7 @@ export default function TaskDialog({
       icon={<IconChip icon={step === 'view' ? LookIcon : STEP_ICON[step]} tone={step === 'view' ? lookTone : STEP_TONE[step]} />}
       onClose={step === 'view' || direct ? onClose : () => go('view')}
       wide={step === 'view'}
+      twoSide={step === 'edit'}
       tools={step === 'view' && !manage && t.status === 'open' && !assigned && (
         <button type="button" onClick={() => go('edit')} aria-label="Change the task" title="Change"
           className="btn-press grid h-8 w-8 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900">
@@ -284,7 +285,7 @@ export default function TaskDialog({
       )}
 
       {step === 'edit' && (
-        <EditForm task={t} now={now} busy={act.isPending} error={error} onBack={back} onDelete={() => go('delete')}
+        <EditForm task={t} now={now} myId={employee?.id ?? null} busy={act.isPending} error={error} onBack={back} onDelete={() => go('delete')}
           onSubmit={async (f, time, files, changed) => {
             // Files added here go on the task as an update of files alone ("You added a file"), then the fields if changed.
             if (files.length) {
@@ -581,8 +582,8 @@ function NoteForm({
   )
 }
 
-function EditForm({ task: t, now, busy, error, onBack, onDelete, onSubmit }: {
-  task: Task; now: string; busy: boolean; error: string | null; onBack?: () => void; onDelete: () => void
+function EditForm({ task: t, now, myId, busy, error, onBack, onDelete, onSubmit }: {
+  task: Task; now: string; myId: string | null; busy: boolean; error: string | null; onBack?: () => void; onDelete: () => void
   onSubmit: (f: Fields, time: string, files: File[], changed: boolean) => Promise<void>
 }) {
   const [f, setF] = useState<Fields>({ title: t.title, details: t.details ?? '', due: t.due_on })
@@ -590,14 +591,20 @@ function EditForm({ task: t, now, busy, error, onBack, onDelete, onSubmit }: {
   const { data: taskFiles } = useTaskFiles(t.id)
   const [files, setFiles] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
-  const attach = useAttach({ files, onChange: setFiles, used: (taskFiles ?? []).reduce((s, x) => s + x.size, 0) })
+  const attach = useAttach({ files, onChange: setFiles, used: (taskFiles ?? []).reduce((s, x) => s + x.size, 0),
+    saved: taskFiles?.length ? <FileList files={taskFiles} myId={myId} canRemove={t.status === 'open'} /> : undefined })
   const changed = f.title !== t.title || f.details !== (t.details ?? '') || f.due !== t.due_on || time !== (t.due_at?.slice(0, 5) ?? '')
   const problem = fieldsProblem(f, now, f.due === t.due_on)
   // noValidate: the box's own check would refuse an overdue task's date left as it is; fieldsProblem says what is wrong instead.
   return (
     <form noValidate onSubmit={async e => { e.preventDefault(); if (problem) return; setSaving(true); try { await onSubmit(f, time, files, changed) } finally { setSaving(false) } }} className="space-y-4">
-      <TaskFields value={f} onChange={setF} now={now} dueSetBy={t.due_set_by} time={t.due_set_by ? undefined : { value: time, onChange: setTime }} />
-      {attach.body}
+      {/* Two sides on a computer, as Add a task (the user, 9 Dec): the task on the left, its files on the right. */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="min-w-0 space-y-4">
+          <TaskFields value={f} onChange={setF} now={now} dueSetBy={t.due_set_by} time={t.due_set_by ? undefined : { value: time, onChange: setTime }} />
+        </div>
+        <div className="min-w-0">{attach.body}</div>
+      </div>
       <p className="text-xs text-ink-500">What you change is kept in the task’s history.</p>
       {(error || (problem && f.title.trim())) && <Alert kind="error">{error ?? problem}</Alert>}
       {/* One row (the user, 26 Nov: "why 2 rows?"): Delete on the left — a task the person added, still to do (mt_0024). */}

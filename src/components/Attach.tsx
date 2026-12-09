@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { File as FileIcon, FileSpreadsheet, FileText, Image as ImageIcon, Mail, Paperclip, X } from 'lucide-react'
 import { Spinner } from '@/components/ui'
@@ -107,14 +107,42 @@ function TypeIcon({ name, mime }: { name: string; mime?: string | null }) {
   return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${cls}`} aria-hidden><Icon className="h-4 w-4" /></span>
 }
 
-/** Files picked but not yet saved: chips with a cross (body), and the paperclip (clip). `used` is what the task already has. */
-export function useAttach({ files, onChange, used = 0, compact = false, disabled = false }: {
-  files: File[]; onChange: (f: File[]) => void; used?: number; compact?: boolean; disabled?: boolean
+/** One file as a small tile: picture or type icon, the name, and a cross when it may be taken off. */
+function Tile({ name, mime, thumb, onOpen, onRemove }: { name: string; mime?: string | null; thumb?: string; onOpen?: () => void; onRemove?: () => void }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-ink-100 p-1.5">
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="btn-press flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default">
+        {thumb
+          ? <img src={thumb} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+          : <TypeIcon name={name} mime={mime} />}
+        <span className="min-w-0 flex-1 truncate text-sm text-ink-900" title={name}>{name}</span>
+      </button>
+      {onRemove && (
+        <button type="button" aria-label={`Remove ${name}`} onClick={onRemove}
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-400 hover:bg-ink-50 hover:text-ink-700"><X className="h-3.5 w-3.5" /></button>
+      )}
+    </div>
+  )
+}
+
+/** Tiles side by side, so a few files do not take a row each (the user, 9 Dec). */
+const GRID = 'grid grid-cols-2 gap-1.5 sm:grid-cols-3'
+
+/** Files picked but not yet saved: tiles with a cross (body), and the paperclip (clip). `used` is what the task already has;
+ *  `saved` (the task's files, on Change the task) shows under the heading. */
+export function useAttach({ files, onChange, used = 0, compact = false, disabled = false, saved }: {
+  files: File[]; onChange: (f: File[]) => void; used?: number; compact?: boolean; disabled?: boolean; saved?: ReactNode
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const total = used + files.reduce((s, f) => s + f.size, 0)
+  const [urls, setUrls] = useState<string[]>([])
+  useEffect(() => {
+    const u = files.map(f => (isImage(f) ? URL.createObjectURL(f) : ''))
+    setUrls(u)
+    return () => u.forEach(x => x && URL.revokeObjectURL(x))
+  }, [files])
 
   const pick = async (list: FileList | null) => {
     if (!list?.length) return
@@ -158,15 +186,15 @@ export function useAttach({ files, onChange, used = 0, compact = false, disabled
             {total > 0 && <span className="text-xs text-ink-500">{sizeWords(total)} of 5 MB</span>}
           </div>
         )}
-        {files.map((f, i) => (
-          <div key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg border border-ink-100 px-2 py-1.5">
-            <TypeIcon name={f.name} mime={f.type} />
-            <span className="min-w-0 flex-1 truncate text-sm text-ink-900">{f.name}</span>
-            <span className="shrink-0 text-xs text-ink-500">{sizeWords(f.size)}</span>
-            <button type="button" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((_, j) => j !== i))}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-400 hover:bg-ink-50 hover:text-ink-700"><X className="h-4 w-4" /></button>
+        {saved}
+        {files.length > 0 && (
+          <div className={GRID}>
+            {files.map((f, i) => (
+              <Tile key={`${f.name}-${i}`} name={f.name} mime={f.type} thumb={urls[i] || undefined}
+                onRemove={() => onChange(files.filter((_, j) => j !== i))} />
+            ))}
           </div>
-        ))}
+        )}
         {!compact && clip}
         {err && <p role="alert" className="text-xs font-medium text-red-600">{err}</p>}
       </div>
@@ -174,11 +202,11 @@ export function useAttach({ files, onChange, used = 0, compact = false, disabled
   }
 }
 
-/** Saved files: a press opens one; photos show a small picture. The person who added one may remove it while open. */
+/** Saved files as tiles: a press opens one; photos show a small picture. The person who added one may remove it while open. */
 export function FileList({ files, myId, canRemove }: { files: TaskFile[]; myId: string | null; canRemove: boolean }) {
   const qc = useQueryClient()
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
-  const [asking, setAsking] = useState<string | null>(null)
+  const [asking, setAsking] = useState<TaskFile | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const pics = files.filter(f => isImage({ name: f.name, type: f.mime ?? '' }))
@@ -212,37 +240,22 @@ export function FileList({ files, myId, canRemove }: { files: TaskFile[]; myId: 
   if (!files.length) return null
   return (
     <div className="space-y-1.5">
-      {files.map(f => {
-        const thumb = thumbs[f.path]
-        const mine = canRemove && f.by_id === myId
-        return (
-          <div key={f.id}>
-            <div className="flex items-center gap-2 rounded-lg border border-ink-100 px-2 py-1.5">
-              <button type="button" onClick={() => void openFile(f.path)} className="btn-press flex min-w-0 flex-1 items-center gap-2 text-left">
-                {thumb
-                  ? <img src={thumb} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />
-                  : <TypeIcon name={f.name} mime={f.mime} />}
-                <span className="min-w-0 flex-1 truncate text-sm text-ink-900">{f.name}</span>
-                <span className="shrink-0 text-xs text-ink-500">{sizeWords(f.size)}</span>
-              </button>
-              {mine && asking !== f.id && (
-                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => { setAsking(f.id); setErr(null) }}
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-400 hover:bg-ink-50 hover:text-ink-700"><X className="h-4 w-4" /></button>
-              )}
-            </div>
-            {asking === f.id && (
-              <div className="mt-1 flex items-center justify-end gap-2 text-xs">
-                <span className="mr-auto text-ink-600">Remove {f.name}?</span>
-                <button type="button" className="btn-secondary !px-3 !py-1 text-xs" onClick={() => setAsking(null)}>Keep</button>
-                <button type="button" className="btn-press rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => void remove(f)}>
-                  {busy ? <Spinner className="h-3 w-3" /> : 'Remove'}
-                </button>
-              </div>
-            )}
-            {asking === f.id && err && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{err}</p>}
-          </div>
-        )
-      })}
+      <div className={GRID}>
+        {files.map(f => (
+          <Tile key={f.id} name={f.name} mime={f.mime} thumb={thumbs[f.path]} onOpen={() => void openFile(f.path)}
+            onRemove={canRemove && f.by_id === myId ? () => { setAsking(f); setErr(null) } : undefined} />
+        ))}
+      </div>
+      {asking && (
+        <div className="flex items-center justify-end gap-2 text-xs">
+          <span className="mr-auto min-w-0 truncate text-ink-600">Remove {asking.name}?</span>
+          <button type="button" className="btn-secondary !px-3 !py-1 text-xs" onClick={() => setAsking(null)}>Keep</button>
+          <button type="button" className="btn-press rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => void remove(asking)}>
+            {busy ? <Spinner className="h-3 w-3" /> : 'Remove'}
+          </button>
+        </div>
+      )}
+      {asking && err && <p role="alert" className="text-xs font-medium text-red-600">{err}</p>}
     </div>
   )
 }
