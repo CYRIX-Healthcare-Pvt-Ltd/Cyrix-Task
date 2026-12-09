@@ -27,7 +27,7 @@
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://*.zoho.in https://*.zohocdn.com https://*.zohostatic.com https://*.zappsusercontent.com" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://*.zoho.in https://*.zoho.com https://*.zohocdn.com https://*.zohostatic.com https://*.zohostatic.in https://*.zappsusercontent.com https://*.zappsusercontent.in https://*.zohosites.in https://*.sigmausercontent.com https://*.sigmausercontent.in" },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" }
       ]
     },
