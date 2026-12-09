@@ -10,6 +10,7 @@ import { CritPicker, CritPill, critOf } from '@/components/Criticality'
 import IconChip from '@/components/IconChip'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { FileList, dropUploads, uploadFiles, useAttach, useTaskFiles, type TaskFile } from '@/components/Attach'
 import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
 import { DueField, TaskFields, dueProblem, fieldsProblem, type Fields } from '@/components/TaskForm'
 import type { Opening } from '@/components/TaskRow'
@@ -190,6 +191,8 @@ export default function TaskDialog({
             ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-800">{t.details}</p>
             : <p className="text-sm text-ink-400">No description.</p>}
 
+          <TaskOwnFiles taskId={t.id} myId={employee?.id ?? null} open={t.status === 'open'} />
+
           {t.status !== 'open' && t.done_note && (
             <div className={clsx('rounded-xl border p-3.5', t.status === 'approved' ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50')}>
               <p className="label !mb-1">{manage ? `What ${owner} did` : 'What you did'}</p>
@@ -282,7 +285,19 @@ export default function TaskDialog({
 
       {step === 'edit' && (
         <EditForm task={t} now={now} busy={act.isPending} error={error} onBack={back} onDelete={() => go('delete')}
-          onSubmit={async (f, time) => { if (await run({ fn: 'task_edit', args: { p_task_id: t.id, p_title: f.title, p_details: f.details, p_due_on: f.due, p_due_at: time || null, p_set_time: true } }, 'Task changed')) done() }}
+          onSubmit={async (f, time, files, changed) => {
+            // Files added here go on the task as an update of files alone ("You added a file"), then the fields if changed.
+            if (files.length) {
+              setError(null)
+              let up: Array<{ path: string; name: string }> = []
+              try {
+                up = await uploadFiles(files)
+                await act.mutateAsync({ fn: 'task_comment', args: { p_task_id: t.id, p_note: '', p_files: up } })
+              } catch (err) { await dropUploads(up.map(u => u.path)); setError((err as Error).message); return }
+              if (!changed) { toast(files.length === 1 ? 'File added' : `${files.length} files added`); done(); return }
+            }
+            if (await run({ fn: 'task_edit', args: { p_task_id: t.id, p_title: f.title, p_details: f.details, p_due_on: f.due, p_due_at: time || null, p_set_time: true } }, 'Task changed')) done()
+          }}
         />
       )}
 
@@ -567,15 +582,22 @@ function NoteForm({
 }
 
 function EditForm({ task: t, now, busy, error, onBack, onDelete, onSubmit }: {
-  task: Task; now: string; busy: boolean; error: string | null; onBack?: () => void; onDelete: () => void; onSubmit: (f: Fields, time: string) => void
+  task: Task; now: string; busy: boolean; error: string | null; onBack?: () => void; onDelete: () => void
+  onSubmit: (f: Fields, time: string, files: File[], changed: boolean) => Promise<void>
 }) {
   const [f, setF] = useState<Fields>({ title: t.title, details: t.details ?? '', due: t.due_on })
   const [time, setTime] = useState(t.due_at?.slice(0, 5) ?? '')
+  const { data: taskFiles } = useTaskFiles(t.id)
+  const [files, setFiles] = useState<File[]>([])
+  const [saving, setSaving] = useState(false)
+  const attach = useAttach({ files, onChange: setFiles, used: (taskFiles ?? []).reduce((s, x) => s + x.size, 0) })
+  const changed = f.title !== t.title || f.details !== (t.details ?? '') || f.due !== t.due_on || time !== (t.due_at?.slice(0, 5) ?? '')
   const problem = fieldsProblem(f, now, f.due === t.due_on)
   // noValidate: the box's own check would refuse an overdue task's date left as it is; fieldsProblem says what is wrong instead.
   return (
-    <form noValidate onSubmit={e => { e.preventDefault(); if (!problem) onSubmit(f, time) }} className="space-y-4">
+    <form noValidate onSubmit={async e => { e.preventDefault(); if (problem) return; setSaving(true); try { await onSubmit(f, time, files, changed) } finally { setSaving(false) } }} className="space-y-4">
       <TaskFields value={f} onChange={setF} now={now} dueSetBy={t.due_set_by} time={t.due_set_by ? undefined : { value: time, onChange: setTime }} />
+      {attach.body}
       <p className="text-xs text-ink-500">What you change is kept in the task’s history.</p>
       {(error || (problem && f.title.trim())) && <Alert kind="error">{error ?? problem}</Alert>}
       {/* One row (the user, 26 Nov: "why 2 rows?"): Delete on the left — a task the person added, still to do (mt_0024). */}
@@ -584,8 +606,8 @@ function EditForm({ task: t, now, busy, error, onBack, onDelete, onSubmit }: {
           <Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Delete</span>
         </button>
         {onBack && <button type="button" className="btn-secondary" onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back</button>}
-        <button type="submit" className="btn-primary" disabled={busy || !!problem}>
-          {busy ? <Spinner className="h-4 w-4" /> : <Pencil className="h-4 w-4" />} Save changes
+        <button type="submit" className="btn-primary" disabled={busy || saving || !!problem}>
+          {busy || saving ? <Spinner className="h-4 w-4" /> : <Pencil className="h-4 w-4" />} Save changes
         </button>
       </div>
     </form>
@@ -667,20 +689,32 @@ function History({ task: t, manage, canComment, myId, owner, manager }: {
   task: Task; manage: boolean; canComment: boolean; myId: string | null; owner: string; manager: string
 }) {
   const { data, isLoading, error } = useHistory(t.id)
+  const { data: taskFiles } = useTaskFiles(t.id)
   const act = useTaskAction()
   const [note, setNote] = useState('')
   const [failed, setFailed] = useState<string | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  const [uploading, setUploading] = useState(false)
+  const used = (taskFiles ?? []).reduce((s, f) => s + f.size, 0)
+  const attach = useAttach({ files, onChange: setFiles, used, compact: true })
+  const byEvent = new Map<string, TaskFile[]>()
+  for (const f of taskFiles ?? []) if (f.event_id) byEvent.set(f.event_id, [...(byEvent.get(f.event_id) ?? []), f])
   const listEnd = useRef<HTMLLIElement>(null)
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
-    if (!note.trim()) return
+    if (!note.trim() && !files.length) return
     setFailed(null)
+    let up: Array<{ path: string; name: string }> = []
     try {
-      await act.mutateAsync({ fn: 'task_comment', args: { p_task_id: t.id, p_note: note.trim() } })
+      setUploading(true)
+      try { up = await uploadFiles(files) } finally { setUploading(false) }
+      await act.mutateAsync({ fn: 'task_comment', args: { p_task_id: t.id, p_note: note.trim(), p_files: up.length ? up : null } })
       setNote('')
+      setFiles([])
       requestAnimationFrame(() => listEnd.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
     } catch (err) {
+      await dropUploads(up.map(u => u.path))
       setFailed((err as Error).message)
     }
   }
@@ -693,10 +727,11 @@ function History({ task: t, manage, canComment, myId, owner, manager }: {
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {data && (
         <ol className="space-y-3">
-          {data.map(e => <EventLine key={e.id} e={e} mine={e.by_id === myId} />)}
+          {data.map(e => <EventLine key={e.id} e={e} mine={e.by_id === myId} files={byEvent.get(e.id)} myId={myId} open={t.status === 'open'} />)}
           <li ref={listEnd} aria-hidden />
         </ol>
       )}
+      {canComment && files.length > 0 && attach.body}
       {canComment && (
         <form onSubmit={send} className="flex items-end gap-2">
           <label className="min-w-0 flex-1">
@@ -711,14 +746,29 @@ function History({ task: t, manage, canComment, myId, owner, manager }: {
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send(e) }}
             />
           </label>
-          <button type="submit" className="btn-secondary h-[44px] shrink-0" disabled={act.isPending || !note.trim()} aria-label="Send the comment">
-            {act.isPending ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+          {attach.clip}
+          <button type="submit" className="btn-secondary h-[44px] shrink-0" disabled={act.isPending || uploading || (!note.trim() && !files.length)} aria-label="Send the comment">
+            {act.isPending || uploading ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}
             <span className="hidden sm:inline">Send</span>
           </button>
         </form>
       )}
+      {canComment && !files.length && attach.body}
       {failed && <Alert kind="error">{failed}</Alert>}
     </section>
+  )
+}
+
+/** The files that came with the task itself (added or assigned with it); an update's files show on its line. */
+function TaskOwnFiles({ taskId, myId, open }: { taskId: string; myId: string | null; open: boolean }) {
+  const { data } = useTaskFiles(taskId)
+  const own = (data ?? []).filter(f => !f.event_id)
+  if (!own.length) return null
+  return (
+    <div>
+      <p className="label !mb-1">Attachments</p>
+      <FileList files={own} myId={myId} canRemove={open} />
+    </div>
   )
 }
 
@@ -728,10 +778,10 @@ function changesOf(note: string | null): Array<{ what: string; from: string; to:
   try { return (JSON.parse(note) as { changes?: Array<{ what: string; from: string; to: string }> }).changes ?? null } catch { return null }
 }
 
-function EventLine({ e, mine }: { e: TaskEvent; mine: boolean }) {
+function EventLine({ e, mine, files, myId, open }: { e: TaskEvent; mine: boolean; files?: TaskFile[]; myId: string | null; open: boolean }) {
   const [Icon, tone, verb0] = EVENT[e.kind] ?? OTHER_EVENT
   const back = e.kind === 'progress' && !!e.note?.startsWith('Back to ')
-  const verb = back ? 'moved it back' : verb0
+  const verb = back ? 'moved it back' : e.kind === 'comment' && !e.note && files?.length ? (files.length === 1 ? 'added a file' : `added ${files.length} files`) : verb0
   const who = mine ? 'You' : firstName(e.by_name) || 'Someone'
   // What was changed to what, one row each (the user, 18 Nov: "just show it what was changed to what").
   const changes = e.kind === 'edited' ? changesOf(e.note) : null
@@ -805,6 +855,7 @@ function EventLine({ e, mine }: { e: TaskEvent; mine: boolean }) {
             {e.note}
           </p>
         )}
+        {files && files.length > 0 && <div className="mt-1.5"><FileList files={files} myId={myId} canRemove={open} /></div>}
       </div>
     </li>
   )

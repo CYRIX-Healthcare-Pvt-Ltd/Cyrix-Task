@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar'
 import { CritPicker } from '@/components/Criticality'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { dropUploads, uploadFiles, useAttach } from '@/components/Attach'
 import { WaIcon, taskMessage, waLink } from '@/lib/whatsapp'
 import { TaskFields, fieldsProblem, pointAt, type Fields } from '@/components/TaskForm'
 import { clockNow, dayInSentence, firstName, timeWords, today, useTaskAction, type Criticality, type Person } from '@/lib/tasks'
@@ -33,7 +34,7 @@ export default function AssignTask({ people, preselect, onClose }: {
   const [time, setTime] = useState('')
   // Assign to closes into one line once people are chosen; a press on it opens the list, a press outside closes it
   // (the user, 20 Nov: "so this will be always open?").
-  const [listOpen, setListOpen] = useState(!preselect)
+  const [listOpen, setListOpen] = useState(false)
   const listBox = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!listOpen) return
@@ -48,6 +49,9 @@ export default function AssignTask({ people, preselect, onClose }: {
   const [given, setGiven] = useState<{ said: string; text: string } | null>(null)
   const [tried, setTried] = useState(false)
   const act = useTaskAction()
+  const [files, setFiles] = useState<File[]>([])
+  const attach = useAttach({ files, onChange: setFiles })
+  const [uploading, setUploading] = useState(false)
 
   const [opened, setOpened] = useState<Set<string>>(() => new Set())
   const under = useMemo(() => {
@@ -79,9 +83,13 @@ export default function AssignTask({ people, preselect, onClose }: {
     e.preventDefault()
     if (problem || !crit) { setError(null); setTried(true); pointAt(e.currentTarget as HTMLElement, problem); return }
     setError(null)
+    let up: Array<{ path: string; name: string }> = []
     try {
+      setUploading(true)
+      try { up = await uploadFiles(files) } finally { setUploading(false) }
       const n = await act.mutateAsync({ fn: 'task_assign', args: {
         p_people: [...chosen], p_title: f.title, p_details: f.details, p_due_on: f.due, p_criticality: crit, p_remarks: remarks, p_release_on: sched, p_due_at: time || null,
+        p_files: up.length ? up : null,
       } }) as number
       const who = n === 1 && one ? firstName(one.full_name) : `${n} people`
       setGiven({
@@ -89,6 +97,7 @@ export default function AssignTask({ people, preselect, onClose }: {
         text: taskMessage('new', { title: f.title, due_on: f.due, due_at: time || null, criticality: crit }),
       })
     } catch (err) {
+      await dropUploads(up.map(u => u.path))
       setError((err as Error).message)
     }
   }
@@ -174,12 +183,13 @@ export default function AssignTask({ people, preselect, onClose }: {
           <span className="label">Remarks</span>
           <textarea className="input min-h-[72px] resize-y" value={remarks} onChange={e => setRemarks(e.target.value)} maxLength={2000} rows={2} placeholder="Anything they should keep in mind" />
         </label>
+        {attach.body}
 
         {(error || (tried && problem)) && <Alert kind="error">{error ?? problem}</Alert>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={act.isPending}>
-            {act.isPending ? <Spinner className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+          <button type="submit" className="btn-primary" disabled={act.isPending || uploading}>
+            {act.isPending || uploading ? <Spinner className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
             {chosen.size <= 1 ? (one ? `Assign to ${firstName(one.full_name)}` : 'Assign') : `Assign to ${chosen.size} people`}
           </button>
         </div>

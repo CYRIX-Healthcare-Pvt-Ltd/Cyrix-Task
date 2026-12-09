@@ -6,6 +6,7 @@ import IconChip from '@/components/IconChip'
 import { CritPicker } from '@/components/Criticality'
 import { Alert, Spinner } from '@/components/ui'
 import { toast } from '@/components/Toast'
+import { dropUploads, uploadFiles, useAttach } from '@/components/Attach'
 import { addDays, clockNow, dayInSentence, daysBetween, timeWords, today, useMe, useTaskAction, type Criticality } from '@/lib/tasks'
 
 /** The colour the add window takes on for each criticality (the user, 18 Nov: "when clicked critical, based on that theme"). */
@@ -186,6 +187,9 @@ export function AddTask({ due, onClose, onAdded }: { due: string; onClose: () =>
   const [tried, setTried] = useState(false)
   const act = useTaskAction()
   const { data: me } = useMe()
+  const [files, setFiles] = useState<File[]>([])
+  const attach = useAttach({ files, onChange: setFiles })
+  const [uploading, setUploading] = useState(false)
   const problem = fieldsProblem(f, now) ?? (time && f.due === now && time <= clockNow() ? 'That due time has passed.' : null)
     ?? (f.details.trim() ? null : 'Add a task description.') ?? (crit ? null : 'Choose how critical the task is.')
   const accent = crit ? ACCENT[crit] : null
@@ -194,13 +198,17 @@ export function AddTask({ due, onClose, onAdded }: { due: string; onClose: () =>
     e.preventDefault()
     if (problem || !crit) { setError(null); setTried(true); pointAt(e.currentTarget as HTMLElement, problem); return }
     setError(null)
+    let up: Array<{ path: string; name: string }> = []
     try {
-      await act.mutateAsync({ fn: 'task_add', args: { p_title: f.title, p_details: f.details, p_due_on: f.due, p_criticality: crit, p_due_at: time || null, p_notify_manager: notify && !!me?.manager_id } })
+      setUploading(true)
+      try { up = await uploadFiles(files) } finally { setUploading(false) }
+      await act.mutateAsync({ fn: 'task_add', args: { p_title: f.title, p_details: f.details, p_due_on: f.due, p_criticality: crit, p_due_at: time || null, p_notify_manager: notify && !!me?.manager_id, p_files: up.length ? up : null } })
       writeDraft(null)
       toast(`Task added for ${dayInSentence(f.due, now)}`)
       onAdded(f.due)
       onClose()
     } catch (err) {
+      await dropUploads(up.map(u => u.path))
       setError((err as Error).message)
     }
   }
@@ -233,12 +241,13 @@ export function AddTask({ due, onClose, onAdded }: { due: string; onClose: () =>
           <span className="label" id="crit-label">How critical</span>
           <CritPicker value={crit} onChange={setCrit} labelledBy="crit-label" />
         </div>
+        {attach.body}
         {(error || (tried && problem)) && <Alert kind="error">{error ?? problem}</Alert>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={cancel}>Cancel</button>
-          <button type="submit" className="btn-primary transition-colors duration-300" disabled={act.isPending}
+          <button type="submit" className="btn-primary transition-colors duration-300" disabled={act.isPending || uploading}
             style={accent && !problem ? { background: accent, color: crit === 'moderate' ? 'rgb(40 24 0)' : '#fff', borderColor: accent } : undefined}>
-            {act.isPending ? <Spinner className="h-4 w-4" /> : <CalendarPlus className="h-4 w-4" />} Add task
+            {act.isPending || uploading ? <Spinner className="h-4 w-4" /> : <CalendarPlus className="h-4 w-4" />} Add task
           </button>
         </div>
       </form>

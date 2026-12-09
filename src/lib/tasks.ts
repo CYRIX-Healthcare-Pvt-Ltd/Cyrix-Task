@@ -291,13 +291,13 @@ export function useHistory(taskId: string | null) {
 /* ------------------------------------------------------------------ */
 
 export type Action =
-  | { fn: 'task_add'; args: { p_title: string; p_details: string; p_due_on: string; p_criticality: Criticality; p_due_at: string | null; p_notify_manager: boolean } }
+  | { fn: 'task_add'; args: { p_title: string; p_details: string; p_due_on: string; p_criticality: Criticality; p_due_at: string | null; p_notify_manager: boolean; p_files?: Array<{ path: string; name: string }> | null } }
   | { fn: 'task_edit'; args: { p_task_id: string; p_title: string; p_details: string; p_due_on: string; p_due_at?: string | null; p_set_time?: boolean } }
   | { fn: 'task_set_criticality'; args: { p_task_id: string; p_criticality: Criticality } }
   | { fn: 'task_set_due'; args: { p_task_id: string; p_due_on: string } }
   | { fn: 'task_reopen'; args: { p_task_id: string; p_note: string; p_due_on: string | null } }
   | { fn: 'task_done'; args: { p_task_id: string; p_note: string } }
-  | { fn: 'task_comment'; args: { p_task_id: string; p_note: string } }
+  | { fn: 'task_comment'; args: { p_task_id: string; p_note: string; p_files?: Array<{ path: string; name: string }> | null } }
   | { fn: 'task_remind'; args: { p_task_id: string; p_note: string | null } }
   | { fn: 'task_approve'; args: { p_task_id: string; p_note: string | null } }
   | { fn: 'task_send_back'; args: { p_task_id: string; p_note: string } }
@@ -305,7 +305,7 @@ export type Action =
   | { fn: 'task_seen'; args: { p_task_id: string } }
   | { fn: 'task_progress'; args: { p_task_id: string; p_progress: number; p_note: string } }
   | { fn: 'task_set_notify'; args: { p_task_id: string; p_on: boolean } }
-  | { fn: 'task_assign'; args: { p_people: string[]; p_title: string; p_details: string; p_due_on: string; p_criticality: Criticality; p_remarks: string; p_release_on: string; p_due_at: string | null } }
+  | { fn: 'task_assign'; args: { p_people: string[]; p_title: string; p_details: string; p_due_on: string; p_criticality: Criticality; p_remarks: string; p_release_on: string; p_due_at: string | null; p_files?: Array<{ path: string; name: string }> | null } }
 
 /** Every change goes through one of the database's task functions, and then everything shown is read again. */
 export function useTaskAction() {
