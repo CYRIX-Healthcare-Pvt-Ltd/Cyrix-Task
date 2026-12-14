@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowDownUp, BellRing, CalendarPlus, ListChecks, Search, UserPlus, X } from 'lucide-react'
+import { ArrowDownUp, BellRing, CalendarPlus, Download, ListChecks, Search, UserPlus, X } from 'lucide-react'
 import DropPick from '@/components/DropPick'
 import PeriodPick from '@/components/PeriodPick'
 import TaskRow, { type Opening } from '@/components/TaskRow'
@@ -12,8 +12,11 @@ import SourceTabs, { type Source } from '@/components/SourceTabs'
 import { AddTask } from '@/components/TaskForm'
 import AssignTask from '@/components/AssignTask'
 import { CRITICALITY, CritBars } from '@/components/Criticality'
-import { ChartLoader, EmptyState } from '@/components/ui'
+import { ChartLoader, EmptyState, Spinner } from '@/components/ui'
 import { Failed } from '@/components/kit/states'
+import { useAuth } from '@/contexts/AuthContext'
+import { downloadTasks } from '@/lib/exportTasks'
+import { dayDate } from '@/lib/when'
 import {
   CRIT_ORDER, LOOK_DOT, LOOK_ORDER, addDays, dayInSentence, firstName, isScheduled, lookOf, monthOf, monthTitle,
   shortDay, today, useMe, usePeople, useTasks,
@@ -120,6 +123,9 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
   // The manager gives a task to their people (mt_0007).
   const [assigning, setAssigning] = useState(false)
   const { data: people } = usePeople(manage)
+  const { employee } = useAuth()
+  // The Excel (the user, 14 Dec): busy while it is made; a failure says so beside the button pressed.
+  const [xls, setXls] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
 
   const who = !manage ? {} : person ? { employeeId: person.id } : { team: true }
   // Every task, whatever its month (the user, 24 Oct: "why month wise? not needed").
@@ -204,12 +210,39 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
   const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
   const when = period === 'all' ? '' : period === 'this' ? ` due in ${monthTitle(monthOf(now))}` : range.from === range.to ? ` due ${dayInSentence(range.from, now)}` : ` due from ${shortDay(range.from)} to ${shortDay(range.to)}`
 
+  /** The list as it stands, as Excel: its title says whose, the line under it what the board was showing. */
+  const download = async () => {
+    setXls({ busy: true, error: null })
+    try {
+      const title = manage ? 'My Team Task' : 'My Task'
+      const mine = employee ? `${employee.full_name} (${employee.ecode})` : ''
+      const whose = !manage ? mine : person ? `${person.full_name} (${person.ecode})` : `Team of ${employee?.full_name ?? 'me'}`
+      const tab = view === 'pending' && stage ? `Pending · ${stageWord}` : PILLS.find(([v]) => v === view)![1]
+      const daysWord = period === 'all' ? 'All time' : period === 'this' ? monthTitle(monthOf(now))
+        : range.from === range.to ? dayDate(range.from) : `${dayDate(range.from)} to ${dayDate(range.to)}`
+      const sourceWord = source === 'any' ? 'Assigned and self-added' : source === 'assigned' ? 'Assigned' : 'Self-added'
+      const critWord = crit === 'any' ? 'All levels' : CRITICALITY.find(c => c.value === crit)?.word ?? ''
+      const shown = [tab, daysWord, sourceWord, critWord, q.trim() && `Matching “${q.trim()}”`].filter(Boolean).join(' · ')
+      const fileWho = !manage ? employee?.full_name ?? '' : person ? person.full_name : 'Team'
+      await downloadTasks({ title, whose, shown, tasks: list, team: manage, now, file: `${title} - ${fileWho} - ${dayDate(new Date())}` })
+      setXls({ busy: false, error: null })
+    } catch {
+      setXls({ busy: false, error: 'The Excel could not be made. Try again.' })
+    }
+  }
+  const excelButton = (className: string) => (
+    <button type="button" className={clsx('btn-excel', className)} onClick={() => void download()} disabled={xls.busy || !data || list.length === 0}>
+      {xls.busy ? <Spinner className="h-4 w-4" /> : <Download className="h-4 w-4" aria-hidden />}
+      <span className="sm:hidden">Excel</span><span className="hidden sm:inline">Download Excel</span>
+    </button>
+  )
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {heading}
         {/* Whose tasks and Assign task side by side, on a phone too (the user, 20 Nov: "make it same row"). */}
-        <div className={picker ? 'flex w-full items-center gap-2 sm:w-auto' : 'contents'}>
+        <div className={picker ? 'flex w-full items-center gap-2 sm:w-auto' : 'flex items-center gap-2'}>
           {picker && <div className="min-w-0 flex-1 sm:w-72 sm:flex-none">{picker}</div>}
           {!manage && (
             <button type="button" className="btn-primary" onClick={() => setAdding(true)}>
@@ -313,11 +346,18 @@ export default function TaskBoard({ whose, heading, picker }: { whose: Whose; he
       </div>
 
       <section className="min-w-0 space-y-3">
-        <div>
+        {/* Download Excel on the list's own heading row (the user, 14 Dec: "bring in this row"). */}
+        <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-lg font-semibold text-ink-900">{view === 'pending' && stage ? `Pending · ${stageWord}` : PILLS.find(([v]) => v === view)![1]}</h2>
           <p className="text-sm text-ink-500">
             {`${plural(list.length)}${whom}${when}${view === 'approved' && sort === 'smart' ? ', latest first' : ''}${q.trim() ? ` matching “${q.trim()}”` : ''}`}
           </p>
+        </div>
+        <div className="shrink-0 text-right">
+          {excelButton('')}
+          {xls.error && <p role="alert" className="mt-1 max-w-[12rem] text-xs text-cyrixRed-700">{xls.error}</p>}
+        </div>
         </div>
 
         {error && <Failed error={error} onRetry={() => void refetch()} />}
