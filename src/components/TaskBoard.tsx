@@ -78,8 +78,10 @@ const stageOf = (t: Task, now: string): Stage => {
 const byCrit = (a: Task, b: Task) => CRIT_ORDER.indexOf(a.criticality) - CRIT_ORDER.indexOf(b.criticality)
 const byDue = (a: Task, b: Task) => a.due_on.localeCompare(b.due_on) || byCrit(a, b) || a.created_at.localeCompare(b.created_at)
 /** Overdue first, then to do, waiting and approved; within each, the soonest due and the most critical first. */
+// Open tasks by the nearest due; finished ones the latest completed first (the user, 15 Dec: "latest date task should come top").
 const byLookThenDue = (now: string) => (a: Task, b: Task) =>
-  LOOK_ORDER.indexOf(lookOf(a, now)) - LOOK_ORDER.indexOf(lookOf(b, now)) || byDue(a, b)
+  LOOK_ORDER.indexOf(lookOf(a, now)) - LOOK_ORDER.indexOf(lookOf(b, now))
+  || (a.status !== 'open' && b.status !== 'open' ? (b.done_at ?? '').localeCompare(a.done_at ?? '') : byDue(a, b))
 
 /** The week the day is in, Sunday to Saturday. */
 function weekOf(day: string): Range {
