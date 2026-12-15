@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import MeetRing from '@/components/MeetRing'
 import { BarChart3, ListChecks, Users } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { monthGrid, monthOf, today, useMe, useTasks } from '@/lib/tasks'
@@ -50,6 +51,7 @@ export default function Shell() {
         user={{ name: employee?.full_name, code: employee?.ecode, avatar: employee?.avatar }}
         onSignOut={handleSignOut}
       >
+        <MeetRing ecode={employee?.ecode} name={employee?.full_name} />
         <Outlet />
       </AppFrame>
       <Toaster />
