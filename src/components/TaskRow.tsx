@@ -54,7 +54,7 @@ export default function TaskRow({
           type="button"
           onClick={() => onOpen(t, 'complete')}
           aria-label={`Mark “${t.title}” complete`}
-          title="Mark complete"
+          title="Mark as completed"
           className={clsx(
             'btn-press relative z-10 mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-transparent transition-colors hover:border-green-600 hover:text-green-600',
             look === 'overdue' ? 'border-cyrixRed-600' : 'border-ink-300',

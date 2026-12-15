@@ -27,7 +27,7 @@ import {
 type Step = 'view' | 'complete' | 'edit' | 'remind' | 'reminded' | 'due' | 'approve' | 'sendback' | 'reopen' | 'delete'
 
 const STEP_TITLE: Record<Exclude<Step, 'view'>, string> = {
-  complete: 'Mark complete', edit: 'Change the task', remind: 'Send a reminder', reminded: 'Reminder sent', due: 'Change the due date',
+  complete: 'Mark as completed', edit: 'Change the task', remind: 'Send a reminder', reminded: 'Reminder sent', due: 'Change the due date',
   approve: 'Approve', sendback: 'Send back', reopen: 'Reopen the task', delete: 'Delete the task',
 }
 
@@ -278,7 +278,7 @@ export default function TaskDialog({
               : me.manager_has_module
                 ? `It then waits for ${assigner || manager}’s approval.`
                 : `${manager} does not have My Task yet, so it waits for approval until the software administrator gives it to ${manager}.`}
-          button={<><CheckCircle2 className="h-4 w-4" /> Mark complete</>}
+          button={<><CheckCircle2 className="h-4 w-4" /> Mark as completed</>}
           busy={act.isPending} error={error} onBack={back}
           onSubmit={async note => { if (await run({ fn: 'task_done', args: { p_task_id: t.id, p_note: note } }, 'Marked complete')) done() }}
         />

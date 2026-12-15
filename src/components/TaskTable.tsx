@@ -98,8 +98,8 @@ export default function TaskTable({ tasks, manage, now, managerName, onOpen }: {
                       </button>
                     )}
                     {!manage && t.status === 'open' && (
-                      <button type="button" onClick={() => onOpen(t, 'complete')} className="btn-press inline-flex items-center gap-1 rounded-lg bg-[#217346] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1a5c38]">
-                        <Check className="h-3.5 w-3.5" aria-hidden /> Complete
+                      <button type="button" onClick={() => onOpen(t, 'complete')} className="btn-press inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#217346] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1a5c38]">
+                        <Check className="h-3.5 w-3.5" aria-hidden /> Mark as completed
                       </button>
                     )}
                   </td>
