@@ -12,7 +12,7 @@ manager, who can also assign tasks to the people under them.
 | | |
 |---|---|
 | Served at | `app.cyrix.in/tasks` (portal rewrite to `cyrix-task.vercel.app`) |
-| Stack | React 18, TypeScript, Vite 5, Tailwind 3, react-router, `@supabase/supabase-js`, Vitest |
+| Stack | React 18, TypeScript, Vite 5, Tailwind 3, react-router, `@supabase/supabase-js`, ExcelJS (list download), Vitest |
 | Database | Shared Supabase project (the same one as KPI, Revive Lab and Travel); own tables `task_items`, `task_events` |
 | Sign-in | The portal's session on app.cyrix.in (`<ecode>@cyrix.local`); the `tasks` module, which every employee holds |
 | Hosting | Vercel project `cyrix-task` |
@@ -42,7 +42,7 @@ Supabase, not here.
 
 ## Database
 
-Migrations are in `supabase/migrations` (`mt_0001` … `mt_0025` as of 30 Nov 2026), applied by
+Migrations are in `supabase/migrations` (`mt_0001` … `mt_0026` as of 14 Dec 2026), applied by
 hand one at a time, in order. They create My Task's own tables and functions
 and read shared ones (`employees`, `employee_modules`). Changes this module
 needs in shared objects (device notifications, `task_mail_call`) are KPI
@@ -58,6 +58,7 @@ migrations (0220–0222).
 | mt_0023 | Every change of stage needs a note |
 | mt_0024 | Delete a task you added yourself while it is still to do |
 | mt_0025 | Tasks made from an Outlook mail keep a link to that mail (Open mail, Link to task); Notify on the status line |
+| mt_0026 | Attachments on a new or assigned task, on Change the task and in comments: 5 MB per task in all, photos shrunk, HEIC to JPG |
 
 ## Deploy
 
@@ -143,6 +144,13 @@ npm test         # Vitest (src/lib/*.test.ts)
 | My Task | `/my-task` | everybody |
 | My Team Task | `/team` | reporting managers |
 | Outlook add-in, Make task | `/tasks/outlook.html` | everybody, inside Outlook |
+| Zoho Mail panel, Make task | `/tasks/zoho` (`zoho.html`) | everybody, inside Zoho Mail India |
+
+**Since 14–15 Dec 2026**: My Task and My Team Task download the list as Excel
+from the list's heading row (`src/lib/exportTasks.ts`, tested); Total tasks
+lists completed tasks latest first, open tasks still by the nearest due; the
+button reads "Mark as completed". The Cyrix Meet incoming-call bar
+(`src/components/MeetRing.tsx`) rings here too, for the portal's test logins.
 
 **The Outlook add-in** (`src/outlook/main.tsx`, `public/outlook/manifest.xml`,
 since 26 Nov 2026) shows a panel beside an open mail that fills My Task's form
@@ -151,6 +159,14 @@ panel. Since 27 Nov (mt_0025) a task made this way keeps the mail's subject,
 sender and Outlook web link (the link only for the task's maker), but no copy
 of the mail itself. `vercel.json` (here and in the portal)
 lets only `/tasks/outlook*` be framed by Outlook.
+
+**The Zoho Mail panel** (since 8 Dec 2026) is the same Make task form for
+Zoho Mail users: the form is shared in `src/outlook/panel.tsx`, the page is
+`src/outlook/zoho.tsx` (`zoho.html`), and `zoho/` holds the Zoho extension
+package (`plugin-manifest.json`, a right-panel widget). `vercel.json` here and
+in the portal lets `/tasks/zoho` be framed by Zoho's India (`.in`) and Sigma
+widget addresses. Errors from localhost and the office network are not
+reported to Ops.
 
 **Telling someone on WhatsApp** (since 1 Dec 2026): after Assign, in an open
 team task, and after a reminder, a WhatsApp chat opens with the task typed
