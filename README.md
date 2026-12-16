@@ -12,7 +12,7 @@ manager, who can also assign tasks to the people under them.
 | | |
 |---|---|
 | Served at | `app.cyrix.in/tasks` (portal rewrite to `cyrix-task.vercel.app`) |
-| Stack | React 18, TypeScript, Vite 5, Tailwind 3, react-router, `@supabase/supabase-js`, Vitest |
+| Stack | React 18, TypeScript, Vite 5, Tailwind 3, react-router, `@supabase/supabase-js`, ExcelJS (list download), Vitest |
 | Database | Shared Supabase project (the same one as KPI, Revive Lab and Travel); own tables `task_items`, `task_events` |
 | Sign-in | The portal's session on app.cyrix.in (`<ecode>@cyrix.local`); the `tasks` module, which every employee holds |
 | Hosting | Vercel project `cyrix-task` |
@@ -145,6 +145,12 @@ npm test         # Vitest (src/lib/*.test.ts)
 | My Team Task | `/team` | reporting managers |
 | Outlook add-in, Make task | `/tasks/outlook.html` | everybody, inside Outlook |
 | Zoho Mail panel, Make task | `/tasks/zoho` (`zoho.html`) | everybody, inside Zoho Mail India |
+
+**Since 14–15 Dec 2026**: My Task and My Team Task download the list as Excel
+from the list's heading row (`src/lib/exportTasks.ts`, tested); Total tasks
+lists completed tasks latest first, open tasks still by the nearest due; the
+button reads "Mark as completed". The Cyrix Meet incoming-call bar
+(`src/components/MeetRing.tsx`) rings here too, for the portal's test logins.
 
 **The Outlook add-in** (`src/outlook/main.tsx`, `public/outlook/manifest.xml`,
 since 26 Nov 2026) shows a panel beside an open mail that fills My Task's form
