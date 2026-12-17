@@ -173,6 +173,8 @@ team task, and after a reminder, a WhatsApp chat opens with the task typed
 (status, due, criticality and a link). It is a plain `wa.me` chat link, not
 the WhatsApp API, and `?task=<id>` in the link opens that task.
 
+**Back to a list lands where you were** (since 17 Dec 2026): a row pressed, its page opened, Back brings the list to that row (`src/lib/keepListPlace.ts`, the same file in every app).
+
 **The shared Cyra frame** (since 5 Dec 2026): the Cyra mark top left, the side menu (expanded, collapsed or open on hover, remembered in `cyrix.nav`), the theme shared through `cyrix.theme` and the Ctrl+K app switcher, the same in every Cyrix app. Here it is `src/components/AppFrame.tsx`, `CyraMark.tsx` and `components/kit/*`. Change it in every app together; see the [nav kit](https://github.com/CYRIX-Healthcare-Pvt-Ltd/cyrix-platform/blob/main/docs/NAV-KIT.md).
 
 ## Related docs
