@@ -4,6 +4,7 @@ import { BellRing, Check, CheckCircle2, Circle, Clock3, MessageSquare, RotateCcw
 import Avatar from '@/components/Avatar'
 import { CritPill } from '@/components/Criticality'
 import { TONE_CLASS } from '@/lib/tones'
+import { useProjectTags } from '@/lib/projects'
 import { closedWord, daysLate, firstName, isScheduled, lookOf, progressWord, progressColor, releaseWords, shortDay, timeWords, type EventKind, type Task } from '@/lib/tasks'
 
 /** What a press on the row starts: the task itself, or straight into one of its actions. */
@@ -42,6 +43,8 @@ export default function TaskRow({
   const late = daysLate(t, now)
   const newWord = t.unseen > 0 ? NEW_WORD.find(([k]) => t.unseen_kinds?.includes(k))?.[1] ?? 'New' : null
   const chip = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium'
+  const { data: tags } = useProjectTags()
+  const tag = tags?.[t.id]
 
   return (
     <li className={clsx(
@@ -92,6 +95,7 @@ export default function TaskRow({
         {t.details && <p className="mt-0.5 line-clamp-1 break-words text-sm text-ink-500">{t.details}</p>}
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {tag && <span className={clsx(chip, TONE_CLASS.indigo)}>{tag.project}{tag.dept ? ` · ${tag.dept}` : ''}</span>}
           {(t.mail_subject || t.mail_link) && <span className="relative z-[1]"><MailMark task={t} /></span>}
           {newWord && (
             <span className={clsx(chip, TONE_CLASS.violet)}>

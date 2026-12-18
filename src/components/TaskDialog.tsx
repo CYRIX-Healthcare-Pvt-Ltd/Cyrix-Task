@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import DropPick from '@/components/DropPick'
 import Dialog from '@/components/Dialog'
+import PassTo from '@/components/PassTo'
 import { CritPicker, CritPill, critOf } from '@/components/Criticality'
 import IconChip from '@/components/IconChip'
 import { Alert, Spinner } from '@/components/ui'
@@ -225,6 +226,7 @@ export default function TaskDialog({
               </div>
             )
             : <StatusPicker task={t} onCompleted={() => go('complete')} />)}
+          {!manage && t.status === 'open' && <PassTo task={t} onDone={onClose} />}
 
 
           {error && <Alert kind="error">{error}</Alert>}

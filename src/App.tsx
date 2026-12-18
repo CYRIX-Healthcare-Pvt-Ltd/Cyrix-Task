@@ -11,6 +11,8 @@ import { lazyRoute } from '@/lib/lazyRoute'
 const Dashboard = lazyRoute(() => import('@/pages/Dashboard'))
 const MyTask    = lazyRoute(() => import('@/pages/MyTask'))
 const Team      = lazyRoute(() => import('@/pages/Team'))
+const Projects  = lazyRoute(() => import('@/pages/Projects'))
+const Project   = lazyRoute(() => import('@/pages/Project'))
 
 export default function App() {
   const { session, loading, hasAccess } = useAuth()
@@ -26,6 +28,8 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="my-task" element={<MyTask />} />
           <Route path="team" element={<Team />} />
+          <Route path="projects" element={<Projects />} />
+          <Route path="projects/:id" element={<Project />} />
           <Route path="dashboard" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

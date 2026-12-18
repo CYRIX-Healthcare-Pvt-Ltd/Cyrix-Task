@@ -1,8 +1,10 @@
 import TaskBoard from '@/components/TaskBoard'
+import PassedOn from '@/components/PassedOn'
 
 /** My own tasks, by the day. */
 export default function MyTask() {
   return (
+    <>
     <TaskBoard
       whose={{ team: false }}
       heading={
@@ -11,5 +13,7 @@ export default function MyTask() {
         </div>
       }
     />
+    <PassedOn />
+    </>
   )
 }

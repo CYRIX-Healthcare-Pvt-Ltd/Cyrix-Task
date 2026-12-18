@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import MeetRing from '@/components/MeetRing'
-import { BarChart3, ListChecks, Users } from 'lucide-react'
+import { BarChart3, FolderKanban, ListChecks, Users } from 'lucide-react'
+import { projectsOpenFor } from '@/lib/projects'
 import { useAuth } from '@/contexts/AuthContext'
 import { monthGrid, monthOf, today, useMe, useTasks } from '@/lib/tasks'
 import type { Tone } from '@/lib/tones'
@@ -35,6 +36,8 @@ export default function Shell() {
     { to: '/', label: 'Dashboard', short: 'Dashboard', icon: BarChart3, tone: 'violet', end: true },
     { to: '/my-task', label: 'My Task', short: 'My Task', icon: ListChecks, tone: 'sky', badge: forMe },
     ...(manages ? [{ to: '/team', label: 'My Team Task', short: 'Team Task', icon: Users, tone: 'teal' as Tone, badge: toApprove }] : []),
+    // Projects (mt_0027): test logins first (the user, 18 Dec).
+    ...(projectsOpenFor(employee?.ecode) ? [{ to: '/projects', label: 'Projects', short: 'Projects', icon: FolderKanban, tone: 'indigo' as Tone }] : []),
   ]
 
   const handleSignOut = async () => {
