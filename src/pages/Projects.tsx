@@ -4,26 +4,28 @@ import { ChevronRight, FolderKanban, Plus } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import Dialog from '@/components/Dialog'
 import { Alert, EmptyState, PageLoader, Spinner } from '@/components/ui'
-import { projectsOpenFor, useProjectCall, useProjects } from '@/lib/projects'
+import { useProjectMe, useProjectCall, useProjects } from '@/lib/projects'
 import { shortDay } from '@/lib/tasks'
 import PeoplePick from '@/components/PeoplePick'
 
 /** Projects (mt_0027): every project I lead, made or was added to. Anyone can make one. */
 export default function Projects() {
   const { employee } = useAuth()
-  const open = projectsOpenFor(employee?.ecode)
+  const { data: me } = useProjectMe()
+  const open = !!(me?.make || me?.in)
   const { data, isLoading } = useProjects(open)
   const [adding, setAdding] = useState(false)
   const go = useNavigate()
 
-  if (!open) return <EmptyState icon={FolderKanban} title="Projects are coming soon" />
+  if (!me) return <PageLoader />
+  if (!open) return <EmptyState icon={FolderKanban} title="No projects yet" />
   if (isLoading) return <PageLoader />
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-ink-900">Projects</h1>
-        <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New project</button>
+        {me?.make && <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New project</button>}
       </div>
       {!data?.length ? <EmptyState icon={FolderKanban} title="No projects yet" /> : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">

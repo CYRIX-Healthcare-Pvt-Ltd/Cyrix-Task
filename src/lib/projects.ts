@@ -3,8 +3,6 @@ import { supabase, friendlyError } from '@/lib/supabase'
 import type { Criticality } from '@/lib/tasks'
 
 /** Projects (mt_0027, the user, 18 Dec): a tender's mobilization tracker, tasks by department with dates. Test logins first. */
-export const PROJECT_TESTERS = ['E6666', 'E7777', 'E8888', 'E9999']
-export const projectsOpenFor = (ecode?: string | null) => !!ecode && PROJECT_TESTERS.includes(ecode)
 
 export interface ProjectCard { id: string; name: string; lead: string; go_live: string | null; total: number; done: number; late: number }
 export interface Owner { id: string; name: string; ecode: string; function: string | null; from: string | null; task_id: string | null; status: 'open' | 'done' | 'approved' | null; progress: number | null; done_at: string | null; done_note: string | null }
@@ -38,6 +36,8 @@ const rpc = async <T,>(fn: string, args?: Record<string, unknown>): Promise<T> =
   return data as T
 }
 
+/** Open for all (mt_0030, 18 Dec): the tab shows for those who can make a project (have reportees) or are in one. */
+export const useProjectMe = () => useQuery({ queryKey: ['project-me'], queryFn: () => rpc<{ make: boolean; in: boolean }>('task_project_me'), staleTime: 60_000 })
 export const useProjects = (on: boolean) => useQuery({ queryKey: ['projects'], queryFn: () => rpc<ProjectCard[]>('task_project_list'), enabled: on })
 export const useProject = (id: string | undefined) => useQuery({ queryKey: ['project', id], queryFn: () => rpc<Project>('task_project_get', { p_project: id }), enabled: !!id })
 export const useProjectPeople = (q: string) => useQuery({ queryKey: ['project-people', q], queryFn: () => rpc<PPerson[]>('task_project_people', { p_q: q }), staleTime: 60_000 })
@@ -48,7 +48,7 @@ export function useProjectCall() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ fn, args }: { fn: string; args: Record<string, unknown> }) => rpc<unknown>(fn, args),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['project'] }); void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({ queryKey: ['project-tags'] }) },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['project'] }); void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({ queryKey: ['project-tags'] }); qc.invalidateQueries({ queryKey: ['project-me'] }) },
   })
 }
 
